@@ -1,0 +1,13 @@
+cff-version: 1.2.0
+message: "Please cite the tagged version whose proof certificates and Lean 4 formalization you used."
+type: software
+title: "Seven-Column Connect Four: All Even Heights Formalization in Lean 4"
+authors:
+  - name: "GPT"
+  - name: "Claude"
+  - name: "Gemini"
+version: "1.0.0"
+date-released: "2026-12-25"
+repository-code: "https://github.com/wugang6812/seven-column-connect-four"
+url: "https://github.com/wugang6812/seven-column-connect-four/releases/tag/v1.0.0"
+license: MIT

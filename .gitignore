@@ -1,0 +1,46 @@
+# Build outputs & Lean artifacts
+build/
+lean/out/
+lean/.lake/
+_build/
+.replay/
+*.olean
+*.olean.*
+*.ilean
+*.ir
+*.idx196
+
+# Generated certificate Lean shards (reproduced deterministically from certs/ + opening_certs/ via scripts/reproduce.py)
+lean/C4W7/Certs/
+lean/Certs/
+
+# Local staging, caches & temporary files
+patched_certs/
+release_staging/
+.HOLD_STAGE123
+__pycache__/
+*.pyc
+*.zip
+*.tar.gz
+*.tar.zst
+*.log
+!receipts/FINAL_AXIOMS_AND_INSPECT.log
+!receipts/TOKEN_SCAN.log
+!receipts/c5_verified.log
+!receipts/stage123_verified.log
+receipts/colab_live.json
+receipts/c5_compiled.log
+
+# Track ONLY portable, zero-hardcoded-path production scripts in scripts/
+/scripts/*
+!/scripts/certs.tsv
+!/scripts/verify_certs.py
+!/scripts/reproduce.py
+!/scripts/scan_tokens.py
+!/scripts/Inspect.lean
+!/scripts/build_lean.sh
+!/scripts/verify_opening.sh
+!/scripts/verify_ci_core.sh
+!/scripts/verify_ci_replay_shard.sh
+!/scripts/verify_ci_final_audit.sh
+!/scripts/pack_replay_cache.sh

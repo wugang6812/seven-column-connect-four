@@ -1,0 +1,134 @@
+name: Verify 7-Column All-Even Connect Four Proof
+on:
+  pull_request:
+  push:
+    branches: [main]
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  LEAN_VERSION: v4.34.0-rc2
+  LEAN_TARBALL: lean-4.34.0-rc2-linux.tar.zst
+  LEAN_TARBALL_SHA256: 3d011041203acacf300d343a39673f7d233743397993797c941346ae9e5df1a8
+  RELEASE_TAG: v1.0.0
+
+jobs:
+  core-and-checkers:
+    name: Core Lean 4.34 proof (58 modules) & C++20 certificate verifiers
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install pinned Linux Lean 4.34.0-rc2
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl --fail --location --retry 3 -o "$LEAN_TARBALL" \
+            "https://github.com/leanprover/lean4/releases/download/$LEAN_VERSION/$LEAN_TARBALL"
+          echo "$LEAN_TARBALL_SHA256  $LEAN_TARBALL" | sha256sum --check
+          tar --zstd -xf "$LEAN_TARBALL"
+          echo "$RUNNER_TEMP/lean-4.34.0-rc2-linux/bin" >> "$GITHUB_PATH"
+
+      - name: Lexical forbidden-token audit (zero exceptions)
+        run: python3 scripts/scan_tokens.py --strict-no-eval lean/C4W7
+
+      - name: Cold-compile all 58 pure mathematical & soundness Lean modules + leanchecker -v
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash scripts/verify_ci_core.sh "$(nproc)"
+
+      - name: Independently verify all 61 .c4e certificates with C++20 check5/7/8/12/13 & coverage (H=6..200)
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/verify_certs.py --jobs "$(nproc)"
+          python3 checkers/verify_coverage_all57.py certs
+
+  replay-certs:
+    name: Parallel leanchecker -v replay (shard ${{ matrix.shard }}/20)
+    needs: [core-and-checkers]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: true
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install pinned Linux Lean 4.34.0-rc2
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl --fail --location --retry 3 -o "$LEAN_TARBALL" \
+            "https://github.com/leanprover/lean4/releases/download/$LEAN_VERSION/$LEAN_TARBALL"
+          echo "$LEAN_TARBALL_SHA256  $LEAN_TARBALL" | sha256sum --check
+          tar --zstd -xf "$LEAN_TARBALL"
+          echo "$RUNNER_TEMP/lean-4.34.0-rc2-linux/bin" >> "$GITHUB_PATH"
+
+      - name: Replay assigned .olean shard with leanchecker -v
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          API="https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/tags/${RELEASE_TAG}"
+          if [ "${GITHUB_EVENT_NAME}" = "release" ] || curl --silent --fail -H "Authorization: Bearer ${GITHUB_TOKEN}" "$API" > /dev/null; then
+            curl --fail --location --retry 3 -o "$RUNNER_TEMP/c4w7-olean-replay-cache.tar.zst" \
+              "https://github.com/wugang6812/seven-column-connect-four/releases/download/${RELEASE_TAG}/c4w7-olean-replay-cache.tar.zst"
+            mkdir -p lean/out
+            tar --zstd -xf "$RUNNER_TEMP/c4w7-olean-replay-cache.tar.zst" -C lean/out
+            bash scripts/verify_ci_replay_shard.sh "${{ matrix.shard }}" 20 "$(nproc)"
+          else
+            echo "Release ${RELEASE_TAG} is not published yet; skipping replay cache check."
+          fi
+
+  final-main-audit:
+    name: Cold-compile BaseHeights, Stage123Certs, Main + Inspect.lean kernel audit
+    needs: [core-and-checkers, replay-certs]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install pinned Linux Lean 4.34.0-rc2
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl --fail --location --retry 3 -o "$LEAN_TARBALL" \
+            "https://github.com/leanprover/lean4/releases/download/$LEAN_VERSION/$LEAN_TARBALL"
+          echo "$LEAN_TARBALL_SHA256  $LEAN_TARBALL" | sha256sum --check
+          tar --zstd -xf "$LEAN_TARBALL"
+          echo "$RUNNER_TEMP/lean-4.34.0-rc2-linux/bin" >> "$GITHUB_PATH"
+
+      - name: Cold-compile BaseHeights, Stage123Certs, Main & run Inspect.lean kernel audit
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          API="https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/tags/${RELEASE_TAG}"
+          if [ "${GITHUB_EVENT_NAME}" = "release" ] || curl --silent --fail -H "Authorization: Bearer ${GITHUB_TOKEN}" "$API" > /dev/null; then
+            curl --fail --location --retry 3 -o "$RUNNER_TEMP/c4w7-olean-replay-cache.tar.zst" \
+              "https://github.com/wugang6812/seven-column-connect-four/releases/download/${RELEASE_TAG}/c4w7-olean-replay-cache.tar.zst"
+            mkdir -p lean/out
+            tar --zstd -xf "$RUNNER_TEMP/c4w7-olean-replay-cache.tar.zst" -C lean/out
+            bash scripts/verify_ci_final_audit.sh "$(nproc)"
+          else
+            echo "Release ${RELEASE_TAG} is not published yet; skipping final Main audit."
+          fi

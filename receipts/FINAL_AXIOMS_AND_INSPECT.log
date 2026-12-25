@@ -1,0 +1,14 @@
+=== SEVEN-COLUMN CONNECT FOUR (ALL EVEN HEIGHTS H = 2m >= 6) FINAL KERNEL AUDIT ===
+Timestamp: 2026-12-25T07:19:17-08:00
+Lean: Lean (version 4.34.0-rc2, x86_64-unknown-linux-gnu, commit 6a10ac8c22beadecabdbb0919c2b50214762f91d, Release)
+Main.olean SHA-256: 91f9a6c6ca4ca68632c1da0391c48802150194cb68bfd505471dc98b767a7e7f
+Main compile_sec=55 replay_sec=30
+
+--- #print axioms ---
+'C4W7.Main.connect4_seven_even_win' depends on axioms: [propext, Classical.choice, Quot.sound]
+
+--- Inspect.lean raw kernel dependency graph ---
+/tmp/tmp.NqhrW33EsT/c4w7_main imported=2135 local=1486 entries=98589 theorems=51248 axiom=0 unsafe=0 partial=32 opaque=0
+seen 50000 pending 334 at C4W7.Certs.Univ12_C7_W2.sSub_214
+seen 100000 pending 107 at C4W7.Certs.H12_Full.chk_81
+/tmp/tmp.NqhrW33EsT/c4w7_main reach=100078 reachedModules=1482 unsafeOrPartial=0 rawAxioms=[Quot.sound, Classical.choice, propext]

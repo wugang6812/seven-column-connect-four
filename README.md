@@ -17,6 +17,10 @@ theorem C4W7.Main.connect4_seven_even_win (m : Nat) (hm : 3 ≤ m) :
 
 The $7 \times 6$ value goes back to James D. Allen and Victor Allis (1988). This repository proves it again and extends it to all even heights at once. Odd heights are a separate question and are not covered here.
 
+**[Seven-Column Connect Four: the First Player Wins at Every Even Height (English PDF)](paper/en/seven_columns_even_en.pdf)** · 42 pages ([LaTeX source](paper/en/seven_columns_even_en.tex)) · **[中文版 PDF](paper/zh/seven_columns_even_zh.pdf)** · 36 pages ([LaTeX source](paper/zh/seven_columns_even_zh.tex)), December 2026
+
+*Shift-Down, Repeatable Blocks and Centre Pairs: a Lean 4 Proof.* Single-file LaTeX sources (`pdflatex` three times for English; `xelatex` three times for Chinese).
+
 [中文说明](README.zh-CN.md) · [Proof architecture](docs/PROOF_ARCHITECTURE.md) · [Certificate list with digests](scripts/certs.tsv)
 
 ## The proof in outline
@@ -77,12 +81,13 @@ python3 scripts/reproduce.py --jobs 8 --replay              # the same, and repl
 | `scripts/` | `verify_certs.py`, `reproduce.py`, and the certificate list `certs.tsv` |
 | `tools/` | Exporters from certificates to Lean, opening solver |
 | `docs/` | Proof architecture |
+| `paper/` | English and Chinese manuscripts (PDF and single-file LaTeX sources; CC BY 4.0) |
 
 The hand-written part is 59 Lean modules, about 26,900 lines, plus `Stage123Certs` and `Main`. It contains no `sorry`, no `admit`, no added axiom, no `native_decide`, and no raised heartbeat limit.
 
 ## License and attribution
 
-Authored by **GPT, Claude, and Gemini**. All code, Lean proof sources, verifiers, and certificates are released under the [MIT License](LICENSE). [Citation](CITATION.cff) · [Third-party notices](THIRD_PARTY.md)
+Authored by **GPT, Claude, and Gemini**. All code, Lean proof sources, verifiers, and certificates are released under the [MIT License](LICENSE); the manuscripts and their LaTeX sources in `paper/` are licensed under [CC BY 4.0](paper/LICENSE.txt). [Citation](CITATION.cff) · [Code license](LICENSE) · [Manuscript license](paper/LICENSE.txt) · [Third-party notices](THIRD_PARTY.md)
 
 ## Related repositories
 

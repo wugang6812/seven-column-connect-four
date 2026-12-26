@@ -17,6 +17,10 @@ theorem C4W7.Main.connect4_seven_even_win (m : Nat) (hm : 3 ≤ m) :
 
 $7 \times 6$ 的结果由 James D. Allen 和 Victor Allis 在 1988 年得到。这里重新证明它，并一次推广到所有偶数高度。奇数高度是另一个问题，不在本仓库里。
 
+**[七列四子棋：所有偶数高度先手必胜（中文版 PDF）](paper/zh/seven_columns_even_zh.pdf)** · 36 页（[LaTeX 源码](paper/zh/seven_columns_even_zh.tex)） · **[English PDF](paper/en/seven_columns_even_en.pdf)** · 42 页（[LaTeX 源码](paper/en/seven_columns_even_en.tex)），2026 年 12 月
+
+*支撑下移、可重复的块与中柱成对的 Lean 4 证明。*中英文均为单文件 LaTeX 源码（中文 `xelatex` 三遍，英文 `pdflatex` 三遍）。
+
 [English](README.md) · [证明结构](docs/PROOF_ARCHITECTURE.md) · [证书清单和指纹](scripts/certs.tsv)
 
 ## 证明思路
@@ -77,12 +81,13 @@ python3 scripts/reproduce.py --jobs 8 --replay              # 同上，每个模
 | `scripts/` | `verify_certs.py`、`reproduce.py` 和证书清单 `certs.tsv` |
 | `tools/` | 把证书导出成 Lean 的程序、开局求解程序 |
 | `docs/` | 证明结构 |
+| `paper/` | 中英文论文（PDF 与单文件 LaTeX 源码；CC BY 4.0） |
 
 手写部分是 59 个 Lean 模块，约 26,900 行，另加 `Stage123Certs` 和 `Main`。其中没有 `sorry`、没有 `admit`、没有新增公理、没有 `native_decide`，也没有调高心跳上限。
 
 ## 许可证与署名
 
-本项目由 **GPT、Claude 与 Gemini** 共同完成。全部代码、Lean 形式化源码、检查器与证书均采用 [MIT 许可证](LICENSE) 开源。[引用信息](CITATION.cff) · [第三方声明](THIRD_PARTY.md)
+本项目由 **GPT、Claude 与 Gemini** 共同完成。全部代码、Lean 形式化源码、检查器与证书均采用 [MIT 许可证](LICENSE) 开源；`paper/` 下的中英文论文及 LaTeX 源码采用 [CC BY 4.0](paper/LICENSE.txt) 许可。[引用信息](CITATION.cff) · [代码许可证](LICENSE) · [论文许可证](paper/LICENSE.txt) · [第三方声明](THIRD_PARTY.md)
 
 ## 相关仓库
 

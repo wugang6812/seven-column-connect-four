@@ -1,0 +1,2026 @@
+% Seven-column Connect Four: the first player wins at every even height
+% Build: pdflatex three times
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[a4paper,margin=22mm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{mathpazo}
+\usepackage[scaled=0.90]{helvet}
+\renewcommand{\ttdefault}{lmtt}
+\usepackage{microtype}
+
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{xcolor}
+\usepackage{booktabs,tabularx,array,longtable}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage{subcaption}
+\captionsetup[sub]{font=small,labelfont=normalfont,justification=centering}
+\usepackage{enumitem}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,decorations.pathreplacing,patterns,shapes.geometric,fit,backgrounds}
+\PassOptionsToPackage{obeyspaces,spaces}{url}
+\usepackage{hyperref}
+\usepackage[nameinlink,capitalise]{cleveref}
+
+\definecolor{primary}{RGB}{20,54,93}
+\definecolor{accent}{RGB}{18,110,98}
+\definecolor{warn}{RGB}{168,50,50}
+\definecolor{gold}{RGB}{176,120,20}
+\definecolor{softbg}{RGB}{244,247,251}
+\definecolor{gridgray}{RGB}{176,184,194}
+\definecolor{stoneB}{RGB}{30,30,30}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=primary,
+  citecolor=accent,
+  urlcolor=primary,
+  pdftitle={Seven-Column Connect Four: the First Player Wins at Every Even Height},
+  pdfauthor={GPT, Claude, and Gemini}
+}
+
+\setlength{\parskip}{4pt plus 1pt minus 1pt}
+\setlength{\parindent}{0pt}
+\setlength{\emergencystretch}{3em}
+\renewcommand{\arraystretch}{1.18}
+\setlist{itemsep=2pt,topsep=3pt}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+
+% Float placement: allow fuller pages of floats and text
+\renewcommand{\topfraction}{0.88}
+\renewcommand{\bottomfraction}{0.6}
+\renewcommand{\textfraction}{0.10}
+\renewcommand{\floatpagefraction}{0.80}
+\setcounter{topnumber}{3}
+\setcounter{totalnumber}{4}
+\makeatletter
+\setlength{\@fptop}{0pt}
+\setlength{\@fpsep}{14pt plus 2fil}
+\setlength{\@fpbot}{0pt plus 1fil}
+\makeatother
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{proposition}[theorem]{Proposition}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+\newtheorem{example}[theorem]{Example}
+
+% Lean identifiers and pointers
+\newcommand{\code}[1]{{\upshape\texttt{\small\nolinkurl{#1}}}}
+% Lean pointer at the end of a statement: on the last line if it fits, otherwise flush right on its own line
+\newcommand{\lean}[1]{{\unskip\nobreak\hfil\penalty50\hskip1.5em\hbox{}\nobreak\hfil
+  \hbox{\small(Lean: \code{#1})}\parfillskip=0pt\finalhyphendemerits=0\par}}
+\newcommand{\leanref}[1]{(Lean: \code{#1})}
+% Lean pointer to a theorem applied to one argument
+\newcommand{\leanapp}[2]{{\unskip\nobreak\hfil\penalty50\hskip1.5em\hbox{}\nobreak\hfil
+  \hbox{\small(Lean: \code{#1}~\code{#2})}\parfillskip=0pt\finalhyphendemerits=0\par}}
+
+% Board notation
+\newcommand{\B}{\mathrm{B}}
+\newcommand{\W}{\mathrm{W}}
+\newcommand{\col}[1]{[#1]}
+\newcommand{\eps}{\varepsilon}
+\newcommand{\WWin}{\mathrm{WWin}}
+\newcommand{\Four}{\mathrm{Four}}
+\newcommand{\Live}{\mathrm{Live}}
+\newcommand{\Free}{\mathrm{Free}}
+\newcommand{\Cone}{\mathrm{Cone}}
+\newcommand{\Allowed}{\mathrm{Allowed}}
+\newcommand{\Stretch}{\mathrm{stretch}}
+\newcommand{\down}{\mathrm{down}}
+\newcommand{\play}{\mathrm{play}}
+\newcommand{\holes}{\mathrm{holes}}
+\newcommand{\need}{\mathrm{need}}
+
+\newcommand{\takeaway}[1]{%
+  \par\smallskip\noindent\colorbox{softbg}{\parbox{\dimexpr\linewidth-2\fboxsep\relax}{\vspace{2pt}#1\vspace{2pt}}}\par\smallskip}
+
+% Stones for TikZ boards
+\tikzset{
+  bst/.style={circle,fill=stoneB,draw=black,inner sep=0pt,minimum size=4.6mm},
+  wst/.style={circle,fill=white,draw=black,thick,inner sep=0pt,minimum size=4.6mm},
+  cellbox/.style={draw=gridgray,thin},
+}
+
+% Lean statements typed with TeX escapes (for use inside tables and other arguments)
+\newcommand{\lst}[1]{{\upshape\frenchspacing\texttt{\small #1}}}
+
+% ===== board figures =====
+% One unit per cell; the centre of cell (c,r) (1-based column c, row r) is at (c-0.5, r-0.5).
+\tikzset{
+  c4cell/.style={draw=gridgray, line width=0.4pt},
+  c4frame/.style={draw=black, line width=0.8pt},
+  c4black/.style={fill=stoneB},
+  c4white/.style={fill=white, draw=black, line width=0.75pt},
+  c4bfut/.style={fill=black!28},
+  c4wfut/.style={fill=white, draw=black!60, densely dashed, line width=0.6pt},
+  c4ghost/.style={pattern=north east lines, pattern color=black!80, draw=black, line width=0.5pt},
+  c4wghost/.style={pattern=north east lines, pattern color=black!35, draw=black!60, line width=0.5pt},
+  c4win/.style={draw=accent, line width=3.2pt, opacity=0.55, line cap=round},
+  c4loss/.style={draw=warn, line width=1.3pt, densely dotted, line cap=round},
+  c4stop/.style={draw=warn, line width=2pt},
+  c4mark/.style={draw=gold, line width=1.3pt},
+  c4lab/.style={font=\scriptsize, text=black!65},
+}
+\newcommand{\cfboard}[2]{%
+  \draw[c4cell] (0,0) grid (#1,#2);
+  \draw[c4frame] (0,0) rectangle (#1,#2);
+  \foreach \cfc in {1,...,#1} \node[c4lab] at (\cfc-0.5,-0.33) {\cfc};
+  \foreach \cfr in {1,...,#2} \node[c4lab] at (-0.33,\cfr-0.5) {\cfr};}
+% a board without row labels (for tall boards drawn with elided rows)
+\newcommand{\cfboardnr}[2]{%
+  \draw[c4cell] (0,0) grid (#1,#2);
+  \draw[c4frame] (0,0) rectangle (#1,#2);
+  \foreach \cfc in {1,...,#1} \node[c4lab] at (\cfc-0.5,-0.33) {\cfc};}
+\newcommand{\stB}[2]{\path[c4black] ({#1-0.5},{#2-0.5}) circle (0.37);}
+\newcommand{\stW}[2]{\path[c4white] ({#1-0.5},{#2-0.5}) circle (0.355);}
+\newcommand{\ftB}[2]{\path[c4bfut] ({#1-0.5},{#2-0.5}) circle (0.37);}
+\newcommand{\ftW}[2]{\path[c4wfut] ({#1-0.5},{#2-0.5}) circle (0.34);}
+\newcommand{\ghB}[2]{\path[c4ghost] ({#1-0.5},{#2-0.5}) circle (0.36);}
+\newcommand{\ghW}[2]{\path[c4wghost] ({#1-0.5},{#2-0.5}) circle (0.36);}
+\newcommand{\stopat}[2]{\draw[c4stop] ({#1-0.94},#2) -- ({#1-0.06},#2);}
+\newcommand{\winline}[4]{\draw[c4win] ({#1-0.5},{#2-0.5}) -- ({#3-0.5},{#4-0.5});}
+\newcommand{\lossline}[4]{\draw[c4loss] ({#1-0.5},{#2-0.5}) -- ({#3-0.5},{#4-0.5});}
+\newcommand{\cellmark}[2]{\draw[c4mark] ({#1-0.92},{#2-0.92}) rectangle ({#1-0.08},{#2-0.08});}
+\newcommand{\cellfill}[3]{\fill[#3] ({#1-1},{#2-1}) rectangle (#1,#2);}
+% text label in a cell
+\newcommand{\cellnote}[3]{\node[font=\scriptsize] at ({#1-0.5},{#2-0.5}) {#3};}
+% completion of b by plan k
+\newcommand{\cpl}[2]{#1^{\uparrow #2}}
+% move strings and positions
+\newcommand{\mv}[1]{\textsf{#1}}
+\newcommand{\BWin}{\mathrm{BWin}}
+\newcommand{\WinFor}{\mathrm{WinFor}}
+\newcommand{\Won}{\mathrm{Won}}
+\newcommand{\thr}[2]{\draw[accent,line width=1.3pt] ({#1-0.5},{#2-0.5}) circle (0.36);\fill[accent] ({#1-0.5},{#2-0.5}) circle (0.09);}
+\newcommand{\pw}[2]{\path[c4wfut] ({#1-0.5},{#2-0.5}) circle (0.30);}
+\numberwithin{figure}{section}
+\numberwithin{table}{section}
+\title{\vspace{-10mm}\textbf{Seven-Column Connect Four:\\[2pt] the First Player Wins at Every Even Height}\\[6pt]
+\large Shift-Down, Repeatable Blocks and Centre Pairs: a Lean~4 Proof}
+\author{\normalsize GPT \ \& \ Claude \ \& \ Gemini}
+\date{\normalsize December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent
+We prove that in gravity Connect Four on $7$ columns the first player wins from the empty board at every even height $H=2m\ge6$. Height $6$ is the standard board, whose value was found by Allen and Allis in 1988; to our knowledge nothing was known for heights $12$ and above. All statements are proved unconditionally in the Lean~4 kernel.
+
+The strategy starts by holding the centre: the first player opens in the central column and keeps playing there for as long as the second player follows. The empty board thereby reduces to two kinds of position, those in which the second player leaves the central column when it holds an odd number $n$ of stones, and the one in which the central column is full. For each of them there is an explicit strategy, stored as a finite graph of positions that we call a certificate.
+
+Four facts let finite graphs cover infinitely many heights. First, once the first player closes a column and answers every further stone there directly on top, only one pattern can appear in the rest of that column. Second, by the shift-down lemma every non-vertical four of the second player contains a stone that does not sit on a stone of the first player; only finitely many cells can hold such a stone, and they do not depend on the height. Third, when the central column is tall, four rows of a model board stand for $4,6,8,\dots$ rows of the real board, and one check on the model is valid at every height. Fourth, when the second player returns to the central column and the first player answers on top, the centre grows by two stones and nothing else changes; the new position belongs to the same family, which gives an induction on the remainder of the centre. Most games end without an attack: the first player keeps a threat on an odd row, answers everything on top, and waits until the second player has no harmless move left.
+
+The whole strategy consists of $61$ certificates with $13{,}328{,}084$ positions. A checker written in Lean verifies them one by one inside the kernel (\code{decide +kernel}), and the soundness of the checker is a theorem. The proof does not use Mathlib, contains no \code{sorry}, \code{native_decide} or custom axiom, and depends only on \code{propext}, \code{Classical.choice} and \code{Quot.sound}.
+
+\medskip
+\noindent\textbf{Keywords:} gravity Connect Four; winning strategy; shift-down; repeatable block; induction; finite certificate; Lean~4.
+\end{abstract}
+
+\setcounter{tocdepth}{2}
+{\small\tableofcontents}
+\bigskip
+
+\section{Introduction}
+\label{sec:intro}
+
+\subsection{The result}
+
+Gravity Connect Four is played on a board with $w$ columns and $H$ rows. The two players alternately drop a stone into a column that is not full, and the stone falls to the lowest empty cell of that column. Whoever first makes four in a row horizontally, vertically or diagonally wins and the game ends; if the board fills up without a four, the game is a draw. This paper is about $w=7$. The first player has the black stones and the second player the white ones.
+
+\begin{theorem}[Main theorem]
+\label{thm:main}
+For every $m\ge3$ the first player has a winning strategy on the empty board $7\times 2m$: however the second player plays, the first player makes four before the second player does.
+\lean{C4W7.Main.connect4_seven_even_win}
+\end{theorem}
+
+Heights $6$ and $8$ are also stated separately.
+
+\begin{corollary}
+\label{cor:small}
+The first player wins on the standard board $7\times6$ \leanref{C4W7.BaseHeights.connect4_7x6_black_win} and on $7\times8$ \leanref{C4W7.BaseHeights.connect4_7x8_black_win}.
+\end{corollary}
+
+The condition $m\ge3$ cannot be relaxed, since $7\times2$ and $7\times4$ are draws (\cref{tab:values}). Odd heights behave differently: $7\times5$, $7\times7$ and $7\times9$ have been computed and are draws. We do not treat them here.
+
+\begin{table}[!htbp]
+\centering
+\caption{Game values of the empty seven-column board; $\B$ means that the first player wins. Heights $4$ to $8$ are in Tromp's table \cite{tromp2026}, heights $9$ and $10$ in Steininger's \cite{steininger2026}; we recomputed heights $1$ to $6$ (Appendix~\ref{app:recheck}). The entries at even heights from $6$ on follow from \cref{thm:main}.}
+\label{tab:values}
+\small
+\begin{tabular}{@{}l c c c c c c c c c c c@{}}
+\toprule
+$H$ & $1$ & $2$ & $3$ & $4$ & $5$ & $6$ & $7$ & $8$ & $9$ & $10$ & even $\ge12$ \\
+\midrule
+Value & draw & draw & draw & draw & draw & $\B$ & draw & $\B$ & draw & $\B$ & $\B$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The strategy has a short beginning that is the same at all even heights. The first player opens in the central column, column~$4$, and keeps playing there while the second player does the same. As soon as the second player leaves the centre, the first player answers according to the height of the central column. When the centre holds $11$ or more stones, the answers to columns~$1$, $2$ and $3$ are columns~$5$, $2$ and $6$, at every even height $H\ge12$. \cref{tab:replies} lists all first answers. After that the strategy is a finite graph, and most of this paper explains why finite graphs can cover all heights.
+
+\subsection{Background}
+
+The value of the standard board $7\times6$ was found by James~D.~Allen and Victor~Allis in 1988 \cite{allen1989,allis1988}. In his master's thesis Allis introduced a set of strategic rules, among them \emph{claimeven}, the source of what we call answering on top: a player who always plays directly on top of the opponent in a column obtains all even rows of that column. He also explained that the first player wants threats on odd rows and the second player threats on even rows, and how the opponent is eventually left without a good move. Allis calls the first player White, the opposite of our convention, so we say ``first player'' and ``second player'' whenever we refer to the literature.
+
+Tromp computed the values of many boards by exhaustive search \cite{tromp2008,tromp2026}: on seven columns the game is a draw at heights $4$, $5$ and $7$ and a first-player win at heights $6$ and $8$. Steininger's solver added height $9$ (draw) and height $10$ (first-player win) \cite{steininger2026}. These are computations on fixed boards, and their cost grows quickly with the height. Our theorem treats all even heights at once, and it is new for $H\ge12$.
+
+On narrower boards all heights are settled. On one to four columns both players have non-losing strategies at every height \cite{narrow14,fourcol}. Five columns are a draw at every finite height \cite{c4w5}. On six columns the value depends on the height: even heights $H\ge4$ are second-player wins and odd heights $H\ge7$ are first-player wins \cite{c4w6}. Seven is the width of the standard board. It is also the largest width at which the central column meets every non-vertical line, and the board is symmetric about that column. Both facts make holding the centre especially effective for the first player: at even heights the second player wins on six columns, and the first player wins on seven. Boards without a ceiling are another matter. Yamaguchi et al.\ proved that Connect Four on a board unbounded to the left, right and top is a draw \cite{yamaguchi2012}. They then proved that cylindrical boards without a ceiling, whose left and right edges are joined, are draws except for widths $2$, $6$ and $11$, and deduced from this that ordinary strips without a ceiling are draws at every finite width; the strip of seven columns is one of them \cite{yamaguchi2014}. So the first player's win on seven columns needs the ceiling. It comes from waiting at the end: the board has finitely many cells, and sooner or later the second player must make a bad move.
+
+\subsection{Idea of the proof}
+\label{sec:idea}
+
+\paragraph{Holding the centre.} Let $T_n$ be the position with $n$ stones in the central column and nothing elsewhere. The first player keeps playing in the centre; the second player either follows or plays in another column. Every game therefore reaches one of two kinds of position:
+\begin{itemize}[nosep]
+  \item the centre holds an odd number $n$ of stones, $1\le n<H$, and the second player has just played in column~$w\ne4$;
+  \item the centre is full and the first player is to move.
+\end{itemize}
+By mirror symmetry only $w=1,2,3$ matter in the first case (\cref{sec:tower}). It remains to give a strategy for every even $H$ and every odd $n<H$.
+
+\paragraph{Answering on top.} After the first player closes a column, each stone of the opponent there is answered directly on top, so the rest of the column can only show one pattern. The shift-down lemma says that if four white stones, each sitting on a black stone, form a non-vertical line, then the four black stones under them already formed a four. So every line that White can use passes through a white stone without such a support, and only finitely many cells can hold one. Hence one finite certificate covers all heights, provided that the height of the centre is bounded. This settles the positions with $1$, $3$, $5$, $7$ or $9$ stones in the centre (\cref{sec:above,sec:exact}).
+
+\paragraph{Repeatable blocks.} When the centre is tall, the number of recorded stones grows with $H$. We divide the board into three parts, the lowest six rows, the highest four rows, and the \emph{block} between them. Inside the block every column alternates in colour, so making the block two rows longer changes the colours on no line. The model board has $14$ rows, and its block has four; it stands for all boards of height $H=14+2k$, whose block has $4+2k$ rows. This settles the positions in which the centre has one empty cell left or is full (\cref{sec:block}).
+
+\paragraph{Centre pairs.} When more cells are left in the centre, the second player can return to it at any time. The first player answers on top; the centre has gained two stones and nothing else has changed. If the two new rows are absorbed into the block, the position belongs to the same family, and the remainder of the centre has dropped by $2$. This gives an induction on the remainder (\cref{sec:pair}).
+
+\paragraph{Endings.} All of this is defence. The first player wins in one of two ways: with threats in two columns at once, or by keeping a threat on an odd row and answering on top everywhere until the second player has to play just below the threat. Of the $5{,}835{,}531$ final positions in the certificates, $5{,}553{,}252$ are of the second kind.
+
+\cref{fig:map} shows the structure of the proof.
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw=primary!70,rounded corners=2pt,fill=softbg,inner sep=4pt,align=center,font=\footnotesize},
+  ok/.style={box,draw=accent!80,fill=accent!6},
+  ind/.style={box,draw=warn!80,fill=warn!6},
+  arr/.style={-{Stealth[length=2mm]},draw=black!55},
+  dep/.style={-{Stealth[length=2mm]},draw=warn!70,densely dashed}]
+\node[box] (E) at (0,0) {empty board $7\times H$, $H\ge6$ even};
+\node[box] (T) at (0,-1.35) {the first player holds the centre (\cref{prop:tower})\\the second player leaves it at odd $n$, or it fills up};
+\node[ok] (A) at (-5.45,-3.55) {$n\le 9$ or $H\le12$\\explicit certificates\\\cref{sec:above,sec:exact}\\$12{,}674{,}992$};
+\node[ok] (B) at (-1.35,-3.55) {$n=H-1$ or full centre\\repeatable blocks\\\cref{sec:block}\\$270{,}853$};
+\node[ind] (C) at (2.55,-3.55) {$13\le n\le H-3$\\blocks, centre pairs\\\cref{sec:mid}\\$204{,}897$};
+\node[ind] (D) at (6.0,-3.55) {$n=11$\\centre pairs\\\cref{sec:eleven}\\$177{,}342$};
+\draw[arr] (E)--(T);
+\draw[arr] (T.south) -- ++(0,-0.25) -| (A.north);
+\draw[arr] (T.south) -- ++(0,-0.25) -| (B.north);
+\draw[arr] (T.south) -- ++(0,-0.25) -| (C.north);
+\draw[arr] (T.south) -- ++(0,-0.25) -| (D.north);
+\draw[dep] (D)--(C); \draw[dep] (C)--(B);
+\draw[dep] (D.south) -- ++(0,-0.35) -| ([xshift=-3mm]B.south);
+\draw[dep] ([xshift=-4mm]C.south) to[out=-80,in=-100,looseness=3.2] ([xshift=4mm]C.south);
+\end{tikzpicture}
+\caption{Map of the proof. Here $n$ is the number of stones in the centre and $w$ the column in which the second player leaves it. The results in green boxes follow directly from certificates. Those in red boxes also use the earlier certificates that the arrows point to, together with induction on the remainder of the centre. The numbers count the positions in each group of certificates.}
+\label{fig:map}
+\end{figure}
+
+\subsection{What is checked by machine}
+
+The main theorem has an unconditional proof in Lean~4 \cite{lean4}, toolchain \code{v4.34.0-rc2}, using only Lean's core library and not Mathlib. The proof has $1{,}486$ modules. The rules, the reduction, the checkers and their soundness take $59$ handwritten modules with about $26{,}900$ lines; $1{,}425$ modules are generated from the certificates, and $2$ more put the pieces together. Every certificate is verified by the kernel, which evaluates the checker directly (\code{decide +kernel}). No proof uses \code{sorry} or \code{native_decide}, and no axiom is added. \cref{sec:formal} lists the definitions that have to be trusted, the build record and the audits.
+
+The certificates were found by search programs, which need not be trusted: a wrong or missing entry makes the check in the kernel fail. A separate set of checkers in C++, which shares no code with the Lean part, verified all $61$ certificates independently (Appendix~\ref{app:recheck}).
+
+The text explains the proof; the formal statements are the Lean theorems named next to the results. Two results are proved on paper alone: \cref{lem:strategy}, which says that the formal winning predicate agrees with the usual notion of a winning strategy, and \cref{cor:time}, a consequence that the main theorem does not use.
+
+\subsection{Conventions}
+\label{sec:conventions}
+
+The board has $7$ columns and $H$ rows, and $H$ is even unless we say otherwise. The first player is called Black, the second player White. Columns are numbered $1$ to $7$ from left to right and rows $1$ to $H$ from bottom to top; cell $(c,y)$ is in column~$c$ and row~$y$. Column~$4$ is the \emph{centre}. Lean counts columns and rows from $0$, so our cell $(c,y)$ is \code{(c-1, y-1)} in Lean, and our columns~$1$, $2$, $3$ appear as W0, W1, W2 in the names of the certificates. The number $n$ of stones in the centre is the same in both.
+
+A string of digits lists the columns played, starting with Black: $\mv{44424}$ means Black~$4$, White~$4$, Black~$4$, White~$2$, Black~$4$. For $r$ consecutive moves in the same column we write $\mv{4}^{r}$. The number of stones determines who is to move: Black if it is even, White if it is odd.
+
+Horizontal and diagonal lines together are called \emph{non-vertical}. A non-vertical line of four cells uses four adjacent columns, and any four adjacent columns out of seven include column~$4$, so every non-vertical line meets the centre. We use this throughout.
+
+\subsection{Outline}
+
+\cref{sec:rules} gives the rules and the formal statements, and \cref{sec:tower} reduces the empty board to positions around the centre. \cref{sec:above} develops the theory of answering on top, on which everything else rests. \cref{sec:exact} uses explicit certificates for the positions with a low centre and for the boards with $H\le12$. \cref{sec:block} introduces repeatable blocks, \cref{sec:pair} treats centre pairs, and \cref{sec:assembly} assembles the main theorem. \cref{sec:formal} describes the formalization, and \cref{sec:open} gives consequences and open problems. The appendices contain the encoding of the certificates, some longer proofs about blocks, the list of certificates, an index of Lean declarations and the independent recomputations.
+
+\section{Rules and formal statements}
+\label{sec:rules}
+
+This section gives the definitions that the theorem refers to. They are the part of the formalization that has to be trusted (\cref{sec:tcb}), so we write them out in mathematical notation exactly as they stand in Lean.
+
+\subsection{Board and moves}
+
+A position $b$ assigns to each column $c\in\{1,\dots,7\}$ a finite sequence $b(c)$ that lists its stones from bottom to top, each black ($\B$) or white ($\W$). On the empty board all seven sequences are empty. We write $|b(c)|$ for the number of stones in the column. The height $H$ is not part of the position; it is a parameter of each definition below.
+\begin{itemize}[nosep]
+  \item Column~$c$ is \emph{playable} if $|b(c)|<H$; the board is \emph{full} if $|b(c)|=H$ for every column.
+  \item $\play(b,c,p)$ appends a stone of player $p$ to $b(c)$ and leaves the other columns unchanged.
+  \item Black is to move if the total number of stones is even, White if it is odd.
+\end{itemize}
+The content of cell $(c,y)$, for $1\le c\le7$ and $1\le y\le H$, is the $y$-th entry of $b(c)$; the cell is empty if there is no such entry. \leanref{C4W7.Board, C4W7.Legal, C4W7.play, C4W7.toMove}
+
+\subsection{Fours}
+
+Player $p$ has a \emph{four}, written $\Four_H(b,p)$, if there are a starting cell $(x,y)$ and a direction $(d_x,d_y)\in\{(0,1),(1,0),(1,1),(1,-1)\}$ such that the four cells $(x+id_x,\ y+id_y)$, $i=0,1,2,3$, all lie in $\{1,\dots,7\}\times\{1,\dots,H\}$ and all hold stones of $p$. Coordinates are integers and nothing wraps around: no line continues from column~$7$ to column~$1$, and cells above the ceiling take no part in a four. \leanref{C4W7.HasFour}
+
+\subsection{Winning}
+
+The predicate $\WinFor_H(p,k,b)$, ``$p$ wins within $k$ moves'', is defined by recursion on $k$; $\bar p$ is the opponent of $p$.
+\begin{itemize}
+  \item $\WinFor_H(p,0,b)$: $p$ has a four and $\bar p$ has none.
+  \item $\WinFor_H(p,k+1,b)$: $\bar p$ has no four, and either $p$ already has a four, or the board is not full and one of the following holds:
+  \begin{itemize}[nosep]
+    \item $p$ is to move, and $\WinFor_H(p,k,\play(b,c,p))$ for some playable column $c$;
+    \item $\bar p$ is to move, and $\WinFor_H(p,k,\play(b,c,\bar p))$ for every playable column $c$.
+  \end{itemize}
+\end{itemize}
+\lean{C4W7.WinFor}
+
+We write $\Won_H(b)$ if $\WinFor_H(\B,k,b)$ holds for some $k$; that is, Black wins from $b$ \leanref{C4W7.Won}. Three points are worth noting. A position in which the opponent has a four is never a win. A full board without a four is not a win either, so a draw counts as a win for nobody. And since the opponent must have no four after every move, the win has to come before the opponent makes four.
+
+\begin{lemma}
+\label{lem:bound}
+If $k\le k'$ and $\WinFor_H(p,k,b)$, then $\WinFor_H(p,k',b)$. If $\WinFor_H(p,k,b)$ holds for some $k$ and no column has more than $H$ stones, then it holds for $k=7H-|b|$, where $|b|$ is the total number of stones.
+\leanref{C4W7.WinFor.mono, C4W7.winFor_bound}
+\end{lemma}
+
+\begin{proof}
+Both parts are by induction on $k$. For the second, each move uses up one empty cell, and an undecided position has at least one empty cell left.
+\end{proof}
+
+On the empty board, therefore, $\Won_H$ and $\WinFor_H(\B,7H,\cdot)$ are the same \leanref{C4W7.won_empty_iff_winFor_full}, and the main theorem reads in Lean
+\begin{center}
+\small
+\begin{tabular}{@{}l@{}}
+\lst{theorem C4W7.Main.connect4\_seven\_even\_win (m : Nat) (hm : 3 <= m) :}\\
+\lst{\ \ \ \ WinFor (2 * m) .black (7 * (2 * m)) emptyBoard}
+\end{tabular}
+\end{center}
+
+\begin{lemma}[Strategic meaning]
+\label{lem:strategy}
+Let $b$ be a position reachable from the empty board in which neither player has a four. Then $\Won_H(b)$ holds if and only if Black has a strategy from $b$ such that, however White plays, the game ends with a black four and no white four.
+\end{lemma}
+
+\begin{proof}
+Suppose $\WinFor_H(\B,k,b)$. Unfolding the definition gives a strategy: when Black is to move, take the column that exists; when White is to move, every column has a continuation. Each move lowers $k$ by $1$, and at $k=0$ at the latest Black has a four. Along the way White has no four and the board is not full. Conversely, the game tree is finite, and we argue by induction on the number of empty cells. If Black has a winning strategy from $b$, then $b$ is not full. When Black is to move, the position after the strategy's move is again winning; when White is to move, so is the position after each move. By the induction hypothesis and \cref{lem:bound} there is a common $k$, and the condition in the definition holds.
+\end{proof}
+
+The formal statements use only $\WinFor$; \cref{lem:strategy} is proved on paper.
+
+\subsection{Mirror symmetry}
+
+Exchanging columns $c$ and $8-c$ gives the mirror image $\bar b$ of a position. Fours stay fours and the player to move stays the same, so $\Won_H(b)$ and $\Won_H(\bar b)$ are equivalent \leanref{C4W7.won_mirrorBoard}. The centre is fixed by the reflection.
+
+\section{Holding the centre}
+\label{sec:tower}
+
+Let $T_n$ be the position with $n$ stones in the centre and nothing elsewhere; from bottom to top the stones are black, white, black, white, and so on \leanref{C4W7.towerPos}. This section reduces the main theorem to positions next to the $T_n$.
+
+\begin{proposition}[Reduction to the centre]
+\label{prop:tower}
+Let $m\ge3$ and $H=2m$. Suppose that
+\begin{enumerate}[label=(\roman*),nosep]
+  \item for every odd $n$ with $1\le n<H$ and every $w\in\{1,2,3\}$, Black wins from $\play(T_n,w,\W)$;
+  \item Black wins from $T_H$.
+\end{enumerate}
+Then Black wins on the empty board $7\times H$.
+\lean{C4W7.seven_even_win_of_all_odd_towers}
+\end{proposition}
+
+\begin{proof}
+We prove $\Won_H(T_n)$ for even $n$ by downward induction from $H$. The case $n=H$ is (ii). Let $n<H$ be even and assume $\Won_H(T_{n+2})$. In $T_n$ Black is to move and plays in the centre, which gives $T_{n+1}$ with White to move. If White plays in column~$1$, $2$ or $3$, use (i); for columns~$5$, $6$ and $7$ use the mirror image of (i); if White plays in the centre, the position is $T_{n+2}$ and the induction hypothesis applies. The centre alternates in colour and the rest of the board is empty, so White never has a four on the way. Taking $n=0$ gives the claim.
+\end{proof}
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}[scale=0.42]
+\cfboard{7}{8}
+\stB{4}{1}\stW{4}{2}\stB{4}{3}\stW{4}{4}\stB{4}{5}\pw{1}{1}\pw{2}{1}\pw{3}{1}
+\end{tikzpicture}\hspace{16mm}
+\begin{tikzpicture}[scale=0.42]
+\cfboard{7}{8}
+\stB{4}{1}\stW{4}{2}\stB{4}{3}\stW{4}{4}\stB{4}{5}\stW{4}{6}\stB{4}{7}\stW{4}{8}
+\end{tikzpicture}
+\caption{Holding the centre, shown for $H=8$. Left: with $n=5$ stones in the centre, the three ways in which White can leave it (dashed circles); columns~$5$, $6$ and $7$ are symmetric to them. Right: the centre is full and Black is to move.}
+\label{fig:tower}
+\end{figure}
+
+What remains is (i) and (ii), and these are infinitely many positions, $3H/2+1$ for each even $H$. \cref{tab:cover} shows which result covers which position. When the centre is low, one certificate covers all sufficiently high boards; for $H\le12$ some positions use certificates for a single height; when the centre is high we use the methods of \cref{sec:block,sec:pair}.
+
+\begin{table}[!htbp]
+\centering
+\caption{Which result covers each pair $(H,n)$. \cref{prop:low} covers all sufficiently large even heights, \cref{prop:fixed} one height at a time. Every entry with $n<H$ stands for three certificates, $w=1,2,3$.}
+\label{tab:cover}
+\footnotesize
+\setlength{\tabcolsep}{4.2pt}
+\begin{tabular}{@{}l c c c c c c c c@{}}
+\toprule
+$H$ & $n=1,3$ & $5$ & $7$ & $9$ & $11$ & $13\le n\le H-3$ & $n=H-1\ge13$ & full centre \\
+\midrule
+$6$ & \ref{prop:fixed} & \ref{prop:fixed} & & & & & & \ref{prop:fixed} \\
+$8$ & \ref{prop:low} & \ref{prop:fixed} & \ref{prop:fixed} & & & & & \ref{prop:fixed} \\
+$10$ & \ref{prop:low} & \ref{prop:low} & \ref{prop:fixed} & \ref{prop:fixed} & & & & \ref{prop:fixed} \\
+$12$ & \ref{prop:low} & \ref{prop:low} & \ref{prop:low} & \ref{prop:low} & \ref{prop:fixed} & & & \ref{prop:fixed} \\
+$14$ & \ref{prop:low} & \ref{prop:low} & \ref{prop:low} & \ref{prop:low} & \ref{thm:eleven} & & \ref{thm:oneleft} & \ref{thm:oneleft} \\
+$\ge16$ & \ref{prop:low} & \ref{prop:low} & \ref{prop:low} & \ref{prop:low} & \ref{thm:eleven} & \ref{thm:mid} & \ref{thm:oneleft} & \ref{thm:oneleft} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Once the centre alternates in colour, its cells are divided: Black holds the odd rows and White the even rows. Every non-vertical line meets the centre, so a non-vertical white four must meet it on an even row and a black one on an odd row, unless somebody changes the order of play in the centre. The threats that Black wants are on odd rows as well, as \cref{sec:above} will explain.
+
+\section{Answering on top: one strategy for all heights}
+\label{sec:above}
+
+Black's strategy has to work at infinitely many heights, but a certificate can list only finitely many positions. This section reconciles the two.
+
+The method fits in one sentence: once Black decides to \emph{close} a column, he answers every white stone there directly on top. Above its recorded part such a column shows a single pattern, white and black in alternation, and on a higher board the same pattern just continues. We turn this into statements that can be checked. \cref{sec:columns} lists the four states that a column can be in. \cref{sec:shift} recalls the shift-down lemma from the earlier papers: every non-vertical white four contains a white stone that does not sit on a black one. It follows in \cref{sec:finite} that only finitely many lines have to be guarded, whatever the height. \cref{sec:double,sec:wait,sec:wait2} describe three kinds of position that Black can declare won at once. The most important one is \emph{waiting}: Black answers on top everywhere until White has no harmless move left. \cref{sec:graph} joins such positions into a finite graph and proves that every position in the graph is a win for Black on all sufficiently high boards of even height.
+
+\paragraph{A running example.} The examples in this section come from one certificate. With three stones in the centre White leaves it and plays in column~$2$, and Black returns to column~$4$. This gives the position after $\mv{44424}$, White to move. The certificate has $3{,}312$ positions and covers all even heights $H\ge 8$.
+
+\paragraph{Conventions.} Unless we say otherwise, White is to move in every position discussed here and neither player has a four. Coordinates and move strings are explained in \cref{sec:conventions}.
+
+\subsection{The four states of a column}
+\label{sec:columns}
+
+We split a position into two parts. The lowest $n_c$ stones of column~$c$ are recorded one by one; $n_c$ is the \emph{recorded height} of the column and $H-n_c$ its \emph{remainder}. A column with an odd remainder is an \emph{odd column}, one with an even remainder an \emph{even column}. Since $H$ is even, the odd columns are those with $n_c$ odd.
+
+\begin{definition}[Pattern]
+\label{def:pattern}
+A \emph{pattern} consists of the recorded part and the state of each column. There are four states. The state says which stones may lie above row $n_c$, from bottom to top:
+\begin{enumerate}[label=(\roman*)]
+  \item \emph{open}: none. Both players may play freely in the column.
+  \item \emph{closed}: some pairs ``white, black'', possibly none. From now on Black answers every white stone in this column on top.
+  \item \emph{used up}: only for odd columns. White, black, white, black, and so on up to the ceiling; the last stone is white.
+  \item \emph{flipped}: only for odd columns. Some pairs ``white, black'', then one black stone, then again some pairs ``white, black''. The single black stone in the middle is called a \emph{tempo stone}, and the move that places it a \emph{tempo move}.
+\end{enumerate}
+A position on the real board with White to move \emph{matches} the pattern if the recorded part of each column agrees with the pattern and the stones above it are as the state requires.
+\lean{C4W7.Check5Sound.Matches5}
+\end{definition}
+
+The height $H$ does not occur in a pattern, so the same pattern is matched by positions at every height.
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}[scale=0.5]
+\node[c4lab] at (-0.38,0.5) {1};\node[c4lab] at (-0.38,1.5) {2};\node[c4lab] at (-0.38,2.5) {3};\node[c4lab] at (-0.38,3.5) {4};\node[c4lab] at (-0.38,4.5) {5};\node[c4lab] at (-0.38,5.5) {6};\node[c4lab] at (-0.38,6.5) {7};\node[c4lab] at (-0.38,7.5) {8};\begin{scope}[shift={(0,0)}]
+\draw[c4cell] (0,0) grid (1,8);\draw[c4frame] (0,0) rectangle (1,8);\ftW{1}{1}\ftB{1}{2}\ftW{1}{3}\ftB{1}{4}\end{scope}
+\begin{scope}[shift={(4.9,0)}]
+\fill[gridgray!45] (0,0) rectangle (1,3);\draw[c4cell] (0,0) grid (1,8);\draw[c4frame] (0,0) rectangle (1,8);\stW{1}{1}\stB{1}{2}\stW{1}{3}\ftW{1}{4}\ftB{1}{5}\end{scope}
+\begin{scope}[shift={(9.8,0)}]
+\fill[gridgray!45] (0,0) rectangle (1,3);\draw[c4cell] (0,0) grid (1,8);\draw[c4frame] (0,0) rectangle (1,8);\stW{1}{1}\stB{1}{2}\stW{1}{3}\ftW{1}{4}\ftB{1}{5}\ftW{1}{6}\ftB{1}{7}\ftW{1}{8}\end{scope}
+\begin{scope}[shift={(14.700000000000001,0)}]
+\fill[gridgray!45] (0,0) rectangle (1,3);\draw[c4cell] (0,0) grid (1,8);\draw[c4frame] (0,0) rectangle (1,8);\stW{1}{1}\stB{1}{2}\stW{1}{3}\ftW{1}{4}\ftB{1}{5}\ftB{1}{6}\cellmark{1}{6}\end{scope}
+\begin{scope}[shift={(19.6,0)}]
+\fill[gridgray!45] (0,0) rectangle (1,1);\draw[c4cell] (0,0) grid (1,8);\draw[c4frame] (0,0) rectangle (1,8);\stW{1}{1}\thr{1}{3}\end{scope}
+\node[font=\footnotesize,anchor=north,align=center] at (0.5,-0.25) {(a) closed, even};
+\node[font=\footnotesize,anchor=north,align=center] at (5.4,-0.25) {(b) closed, odd};
+\node[font=\footnotesize,anchor=north,align=center] at (10.3,-0.25) {(c) used up};
+\node[font=\footnotesize,anchor=north,align=center] at (15.200000000000001,-0.25) {(d) flipped};
+\node[font=\footnotesize,anchor=north,align=center] at (20.1,-0.25) {(e) frozen};
+\end{tikzpicture}
+\caption{States of a column at height $H=8$, with stones taken from the position after $\mv{444243221}$. The recorded part is shaded; pale stones are placed while Black answers on top. (a) An even column: Black gets the last cell, and White cannot use the column up. (b) An odd column: one pair has been played since it was closed, and three cells are left. (c) White has taken the last cell of an odd column, and Black has no answer on top. (d) Black has made a tempo move in an odd column (gold frame); an even number of cells is left, and Black goes on answering on top. (e) Row~$3$ of column~$3$ is a threat of Black (green circle). White loses as soon as he plays just below it, so the column is frozen (\cref{sec:wait}).}
+\label{fig:columns}
+\end{figure}
+
+\cref{fig:columns} shows where the states come from. In an even column White plays a stone, Black answers, and the last cell falls to Black. In an odd column the last cell falls to White. When White takes it, Black cannot answer on top and gets a free move. He plays it in another odd column, whose number of empty cells then becomes even, and from then on he can again answer on top there. ``Used up'' and ``flipped'' record exactly this exchange.
+
+\begin{lemma}
+\label{lem:alternate}
+In a closed, used-up or flipped column:
+\begin{enumerate}[label=(\roman*),nosep]
+  \item no two white stones above row $n_c$ are adjacent;
+  \item every white stone in row $n_c+2$ or higher sits on a black stone;
+  \item if the column is closed or used up, the white stones above row $n_c$ lie in rows $n_c+1,\ n_c+3,\ n_c+5,\dots$ only.
+\end{enumerate}
+\leanref{C4W7.ShiftRule.claimeven_cell_covered, C4W7.ShiftRule.flipped_cell_covered}
+\end{lemma}
+
+\begin{proof}
+A white stone above the recorded part is either the lower stone of a pair ``white, black'' or the last stone of a used-up column. Below it is the top of the recorded part, the black stone of the previous pair, or the tempo stone. Only in the first case can this be something other than a black stone, and then the white stone is in row $n_c+1$. This proves (i) and (ii). Without a tempo stone the colours alternate strictly from row $n_c+1$ on, which proves (iii).
+\end{proof}
+
+\subsection{Shift-down}
+\label{sec:shift}
+
+\begin{definition}
+\label{def:covered}
+A white stone $(c,y)$ is \emph{exceptional} if it is in row~$1$ or if the stone below it, at $(c,y-1)$, is also white. Every other white stone sits on a black stone, and we call it \emph{supported}.
+\end{definition}
+
+\begin{lemma}[Shift-down, {\cite[Lemma 1]{narrow14}}]
+\label{thm:shift}
+If White has a non-vertical four whose four stones are all supported, then Black also has a four, namely the same line moved down one row.
+\lean{C4W7.ShiftRule.shiftRule_flat}
+\end{lemma}
+
+\begin{proof}
+Moving the four cells of a horizontal or diagonal line down one row gives four adjacent cells in the same direction. That all four stones are supported means precisely that these cells hold black stones.
+\end{proof}
+
+\begin{corollary}
+\label{cor:uncovered}
+As long as Black has no four, every non-vertical white four contains an exceptional stone.
+\end{corollary}
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}[scale=0.48]
+\cfboard{7}{8}
+\stW{2}{1}\stB{2}{2}\stW{3}{1}\stW{3}{2}\stB{3}{3}\ftW{3}{4}\ftB{3}{5}\ftW{3}{6}\stB{4}{1}\stW{4}{2}\stB{4}{3}\stB{4}{4}\stW{4}{5}\stB{5}{1}\ftW{5}{2}\ftB{5}{3}\ftW{5}{4}\ftW{6}{1}\ftB{6}{2}\ftW{6}{3}\lossline{3}{6}{6}{3}\winline{3}{5}{6}{2}
+\end{tikzpicture}
+\caption{Shift-down (\cref{thm:shift}) at height $H=8$. The solid stones are the position after $\mv{44424323345}$, a leaf of the example certificate; the pale ones appear later, while Black answers on top. White would like the diagonal $(3,6),(4,5),(5,4),(6,3)$ (red, dotted). All four white stones sit on black ones, and these form the green four $(3,5),(4,4),(5,3),(6,2)$. Each black stone is placed before the white stone on top of it, so Black completes his four first.}
+\label{fig:shift}
+\end{figure}
+
+By gravity each of the four supporting black stones is placed before the white stone on top of it. So the black four is always completed first, and the game is over before the white line appears. This lemma has been in use since the paper on one to four columns, where it is called support descent \cite{narrow14,c4w5}. There it helps a defender hold the draw; here it lets the player who wants to win keep the opponent in check. It is independent of the height of the board and applies to lines at any level, and this is why a finite certificate can cover all heights.
+
+\subsection{Finitely many cells decide all heights}
+\label{sec:finite}
+
+By \cref{cor:uncovered}, Black only has to watch the cells where an exceptional stone can appear. We now list them.
+
+Fix a pattern. Let $P$ be the set of \emph{cells available to White}: the white stones of the recorded part; rows $n_c+1,\ n_c+3,\dots$ of closed and used-up columns; and all cells above row $n_c$ of flipped columns. The \emph{exceptional set} $N$ consists of two kinds of cells in $P$: those that hold exceptional stones of the recorded part, and the \emph{potential exceptional cells}, that is, the cells $(c,n_c+1)$ for which $n_c=0$ or $(c,n_c)$ is white. By \cref{lem:alternate}, in a position that matches the pattern all white stones lie in $P$ and all exceptional stones lie in $N$. In each column $N$ reaches no higher than row $n_c+1$. So $N$ is finite and does not depend on $H$.
+
+\begin{proposition}[Finite check]
+\label{prop:finite}
+Suppose that Black has no four, that all white stones lie in $P$, and that
+\begin{enumerate}[label=(\roman*),nosep]
+  \item no non-vertical line of four cells is contained in $P$ and meets $N$;
+  \item the recorded part contains no vertical white four, and no column has three white stones at the top of its recorded part with $(c,n_c+1)\in P$.
+\end{enumerate}
+Then White has no four.
+\lean{C4W7.Check5Sound.no_white_four_of_bitpar}
+\end{proposition}
+
+\begin{proof}
+By \cref{cor:uncovered} a non-vertical white four contains an exceptional stone. This stone lies in $N$ and the whole line lies in $P$, contrary to (i). Above the recorded part no two white stones are adjacent, so a vertical four has at most one cell above row $n_c$. It either lies in the recorded part or consists of three white stones at the top of the recorded part together with $(c,n_c+1)$, contrary to (ii).
+\end{proof}
+
+A line that meets $N$ never goes above row $\max_c n_c+4$. So (i) and (ii) concern only the lowest rows of the board: they are checked once, and the conclusion holds on every higher board.
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}[scale=0.5]
+\cfboard{7}{8}
+\stB{1}{1}\stW{2}{1}\stB{2}{2}\stW{2}{3}\stW{3}{1}\stB{4}{1}\stW{4}{2}\stB{4}{3}\stB{4}{4}\thr{3}{3}
+\end{tikzpicture}\hspace{14mm}
+\begin{tikzpicture}[scale=0.5]
+\cfboard{7}{8}
+\stB{1}{1}\stW{2}{1}\stB{2}{2}\stW{2}{3}\stW{3}{1}\stB{4}{1}\stW{4}{2}\stB{4}{3}\stB{4}{4}\pw{1}{2}\pw{1}{4}\pw{1}{6}\pw{1}{8}\pw{2}{4}\pw{2}{6}\pw{2}{8}\pw{3}{2}\pw{4}{5}\pw{4}{7}\pw{5}{1}\pw{5}{3}\pw{5}{5}\pw{5}{7}\pw{6}{1}\pw{6}{3}\pw{6}{5}\pw{6}{7}\pw{7}{1}\pw{7}{3}\pw{7}{5}\pw{7}{7}\thr{3}{3}\cellmark{2}{1}\cellmark{2}{4}\cellmark{3}{1}\cellmark{3}{2}\cellmark{5}{1}\cellmark{6}{1}\cellmark{7}{1}\lossline{4}{5}{7}{5}\lossline{4}{7}{7}{7}
+\end{tikzpicture}
+\caption{The finite check (\cref{prop:finite}). Left: the position after $\mv{444243221}$, White to move. Right: the cells that White can still occupy (dashed circles), the seven cells of the exceptional set (gold frames), Black's threat $(3,3)$ (green circle), and lines of four cells available to White (red, dotted). The two red lines in rows $5$ and $7$ avoid the gold frames. Rows $4$ and $6$ below them are black, so by shift-down they are never completed. On a higher board red lines appear again in rows $9,11,\dots$ for the same reason, and no gold frame is added.}
+\label{fig:finite}
+\end{figure}
+
+\begin{example}
+\label{ex:finite}
+Consider the position after $\mv{444243221}$ (\cref{fig:finite}, left). Black has the diagonal stones $(1,1)$, $(2,2)$ and $(4,4)$ and lacks only $(3,3)$. Let Black close all columns. In column~$3$ White gets no higher than row~$2$, because Black answers $(3,2)$ with $(3,3)$ and wins. The cells available to White are the even rows of column~$1$; rows $1$, $3$ and $4,6,8,\dots$ of column~$2$; rows $1$ and $2$ of column~$3$; row~$2$ and rows $5,7,9,\dots$ of column~$4$; and the odd rows of columns~$5$, $6$ and $7$. The exceptional set has seven cells:
+\[
+  N=\{(2,1),\ (2,4),\ (3,1),\ (3,2),\ (5,1),\ (6,1),\ (7,1)\}.
+\]
+Nineteen non-vertical lines meet $N$, and each of them has a cell in column~$4$. For thirteen of them this cell is in row $1$, $3$, $4$ or $6$ and belongs to Black. The other six pass through $(4,2)$, and each also contains $(2,2)$, $(5,2)$, $(3,3)$ or $(6,4)$. Black holds or will hold the first, second and last of these, and White never gets $(3,3)$. So no line lies entirely in $P$, and (i) holds. Condition (ii) is clear.
+\end{example}
+
+The example also shows what shift-down saves. At height $H$ the cells available to White contain a horizontal line $(4,y),(5,y),(6,y),(7,y)$ in each of the rows $5,7,\dots,H-1$. There are $(H-4)/2$ such lines, without bound as the height grows. None of them meets $N$, so none has to be checked separately.
+
+\subsection{Double threats}
+\label{sec:double}
+
+\begin{definition}[Threat]
+\label{def:threat}
+An empty cell $(c,y)$ is a \emph{threat} of Black if some line of four cells contains it and the other three cells hold black stones of the recorded part.
+\end{definition}
+
+Black makes four as soon as he plays on one of his threats. The most direct win is to have two of them at once.
+
+\begin{proposition}[Double threat]
+\label{prop:double}
+Let White be to move. Suppose that White has no four and cannot make one with his next move, and that there are two different columns in each of which Black could make four now. Then Black wins, with his next move at the latest.
+\lean{C4W7.double_threat_wins}
+\end{proposition}
+
+\begin{proof}
+White's move blocks at most one of the two columns, and Black plays in the other.
+\end{proof}
+
+In the example certificate this happens after $\mv{444241615}$: Black has $(4,1)$, $(5,1)$ and $(6,1)$ in the bottom row, and both ends, $(3,1)$ and $(7,1)$, are threats (\cref{fig:graph}).
+
+\subsection{Waiting: a threat in an odd column}
+\label{sec:wait}
+
+A double threat has to be forced. More often Black no longer needs to attack: he answers on top everywhere and waits until White has run out of harmless moves.
+
+Let $(c,t)$ be a threat of Black in an open or closed column~$c$ such that $t-n_c$ is even and positive. The players fill the column alternately, starting with White, so row $t$ falls to Black: as soon as White plays $(c,t-1)$, Black answers at $(c,t)$ and makes four. We say that the column is \emph{frozen} at $t$. White gets no higher than row $t-1$ in it, and loses when he gets there. If a frozen column is odd, then $t$ is odd and White can never use the column up. A frozen odd column is what a first-player threat on an odd row amounts to; Allis already pointed out in his analysis of the standard board that this is the kind of threat the first player needs \cite{allis1988}.
+
+The question is whether Black can afford to wait. Each time White uses up an odd column, Black needs a tempo move elsewhere. It has to go into another odd column, and it must not give White a new line.
+
+\begin{lemma}[Number of tempo moves]
+\label{lem:count}
+Let $H$ be even and White to move. Then the number of open or closed odd columns is odd.
+\end{lemma}
+
+\begin{proof}
+The board has $7H$ cells, an even number. With White to move the number of stones is odd, so the number of empty cells is odd. Used-up columns have no empty cells. In even and in flipped columns the stones above the recorded part leave an even number of empty cells, and in open or closed odd columns an odd number. So there is an odd number of columns of the last kind.
+\end{proof}
+
+Suppose that from now on all open columns are closed. Let $F$ be the set of frozen odd columns and $E$ the set of the other open or closed odd columns. We define $P$ as for closed columns, except that in a frozen column, odd or even, it stops at row $t-1$. Fix a column $m\in F$, called the \emph{anchor}, in which Black never makes a tempo move. By \cref{lem:count}, $E$ and $F\setminus\{m\}$ together have an even number of columns. White uses up one of them and Black spends another, so there are always enough tempo moves as far as numbers go, and only the lines remain to be checked. For an odd column $f$ let $U_f$ be the set of all cells of column~$f$ above row $n_f$; these are the cells available to White in the column after it has been flipped.
+
+\begin{definition}[Tempo-sufficient]
+\label{def:tempo}
+For sets of columns $E$, $G$ and a set of cells $P$ we define recursively when $(E,G,P)$ is \emph{tempo-sufficient}: either $E=\varnothing$, or for every $w\in E$ there is a column $f\in(E\setminus\{w\})\cup G$ such that
+\begin{enumerate}[label=(\alph*),nosep]
+  \item no non-vertical line of four cells is contained in $P\cup U_f$ and meets $N$;
+  \item $(E\setminus\{w,f\},\ G\setminus\{f\},\ P\cup U_f)$ is tempo-sufficient.
+\end{enumerate}
+\leanref{C4W7.Check5Core.tempoCheck}
+\end{definition}
+
+This is a very small table: when White uses up $w$, Black looks up $f$. There are at most seven odd columns, so the recursion is at most three levels deep.
+
+\begin{theorem}[Waiting, threat in an odd column]
+\label{thm:wait}
+Let a position match a pattern, with White to move and no four for either player; let $H$ be even, and let the threats of the frozen columns lie on the board. Let $m\in F$, let $P$ satisfy conditions (i) and (ii) of \cref{prop:finite}, and let $(E,\,F\setminus\{m\},\,P)$ be tempo-sufficient. Then Black wins.
+\lean{C4W7.Check5Sound.checkPlan5_mode0_sound}
+\end{theorem}
+
+\begin{proof}
+Black plays as follows. After a white move in column~$c$:
+\begin{enumerate}[label=(\arabic*),nosep]
+  \item if column~$c$ is still frozen at $t$ and White has played $(c,t-1)$, Black plays $(c,t)$ and makes four;
+  \item otherwise, if column~$c$ has an empty cell, Black answers on top;
+  \item otherwise White has just used up a column $w=c\in E$; Black takes $f$ from \cref{def:tempo} and makes a tempo move in column~$f$.
+\end{enumerate}
+After step (3) we mark $w$ as used up and $f$ as flipped, and replace the three sets by $E\setminus\{w,f\}$, $G\setminus\{f\}$ and $P\cup U_f$. We show that the following holds whenever White is to move: the position matches the current pattern, all white stones lie in the current $P$, the current triple $(E,G,P)$ is tempo-sufficient, and $P$ satisfies the conditions of \cref{prop:finite}.
+
+\emph{Black always has the move he needs.} When White is to move, even and flipped columns have an even number of empty cells, so Black can always answer there on top; and White never reaches the top of a frozen column. So step (3) occurs only when White uses up a column in $E$. Then $E$ is not empty and $f$ exists. Column~$f$ is different from $w$ and has an odd number of empty cells, so there is room for the tempo move, and an even number is left afterwards.
+
+\emph{White makes no four.} White's stones all fall into $P$. A tempo move only adds cells in rows $n_f+2$ and higher of column~$f$ to what White can get. By \cref{lem:alternate} white stones there are supported, so $N$ does not change. Condition (i) holds by (a). Condition (ii) concerns only $(f,n_f+1)$, which was in $P$ before. So by \cref{prop:finite} White has no four as long as Black has none.
+
+\emph{The game ends with a win for Black.} When White is to move, the anchor $m$ has an odd number of empty cells. So the board never fills up, and there is no draw. Every move uses up an empty cell, so the game cannot go on for ever; it can only stop with a black four.
+\end{proof}
+
+The last paragraph is what waiting means. All other columns run out, but the anchor does not, and in the end White himself has to play just below a threat.
+
+\begin{example}
+\label{ex:wait}
+Consider again the position after $\mv{444243221}$. The recorded heights are $1,3,1,4,0,0,0$, and the odd columns are $1$, $2$ and $3$. The threat $(3,3)$ is in column~$3$ with $t-n_3=2$, so $F=\{3\}$ and $E=\{1,2\}$, and the anchor must be column~$3$. The tempo table has two rows: if White uses up column~$1$, Black makes his tempo move in column~$2$, and vice versa. Condition (a) is easy to see. A non-vertical line through column~$1$ or $2$ also passes through columns~$3$ and $4$. In column~$3$ White has only $(3,1)$ and $(3,2)$, and a line through one of these cells and column~$2$ contains a recorded black stone in column~$2$ or $4$.
+
+So once these nine stones are on the board, Black has a won game at \emph{every} even height $H\ge8$, and no later move has to be computed. \cref{fig:wait} shows White's longest resistance at two heights. Both games end in the same way. White has two moves left: after $(3,2)$ Black completes the diagonal at $(3,3)$, and after $(7,3)$ he completes row~$4$ at $(7,4)$.
+\end{example}
+
+\begin{figure}[!htbp]
+\centering
+\begin{subfigure}[b]{0.31\textwidth}\centering
+\begin{tikzpicture}[scale=0.44]
+\cfboard{7}{8}
+\stB{1}{1}\stW{2}{1}\stB{2}{2}\stW{2}{3}\stW{3}{1}\stB{4}{1}\stW{4}{2}\stB{4}{3}\stB{4}{4}\thr{3}{3}
+\end{tikzpicture}
+\caption{leaf}
+\end{subfigure}\hfill
+\begin{subfigure}[b]{0.31\textwidth}\centering
+\begin{tikzpicture}[scale=0.44]
+\cfboard{7}{8}
+\stB{1}{1}\ftW{1}{2}\ftB{1}{3}\ftW{1}{4}\ftB{1}{5}\ftW{1}{6}\ftB{1}{7}\ftW{1}{8}\stW{2}{1}\stB{2}{2}\stW{2}{3}\ftB{2}{4}\ftW{2}{5}\ftB{2}{6}\ftW{2}{7}\ftB{2}{8}\stW{3}{1}\stB{4}{1}\stW{4}{2}\stB{4}{3}\stB{4}{4}\ftW{4}{5}\ftB{4}{6}\ftW{4}{7}\ftB{4}{8}\ftW{5}{1}\ftB{5}{2}\ftW{5}{3}\ftB{5}{4}\ftW{5}{5}\ftB{5}{6}\ftW{5}{7}\ftB{5}{8}\ftW{6}{1}\ftB{6}{2}\ftW{6}{3}\ftB{6}{4}\ftW{6}{5}\ftB{6}{6}\ftW{6}{7}\ftB{6}{8}\ftW{7}{1}\ftB{7}{2}\cellmark{2}{4}\thr{3}{3}\thr{7}{4}
+\end{tikzpicture}
+\caption{$H=8$, last position}
+\end{subfigure}\hfill
+\begin{subfigure}[b]{0.31\textwidth}\centering
+\begin{tikzpicture}[scale=0.44]
+\cfboard{7}{12}
+\stB{1}{1}\ftW{1}{2}\ftB{1}{3}\ftW{1}{4}\ftB{1}{5}\ftW{1}{6}\ftB{1}{7}\ftW{1}{8}\ftB{1}{9}\ftW{1}{10}\ftB{1}{11}\ftW{1}{12}\stW{2}{1}\stB{2}{2}\stW{2}{3}\ftB{2}{4}\ftW{2}{5}\ftB{2}{6}\ftW{2}{7}\ftB{2}{8}\ftW{2}{9}\ftB{2}{10}\ftW{2}{11}\ftB{2}{12}\stW{3}{1}\stB{4}{1}\stW{4}{2}\stB{4}{3}\stB{4}{4}\ftW{4}{5}\ftB{4}{6}\ftW{4}{7}\ftB{4}{8}\ftW{4}{9}\ftB{4}{10}\ftW{4}{11}\ftB{4}{12}\ftW{5}{1}\ftB{5}{2}\ftW{5}{3}\ftB{5}{4}\ftW{5}{5}\ftB{5}{6}\ftW{5}{7}\ftB{5}{8}\ftW{5}{9}\ftB{5}{10}\ftW{5}{11}\ftB{5}{12}\ftW{6}{1}\ftB{6}{2}\ftW{6}{3}\ftB{6}{4}\ftW{6}{5}\ftB{6}{6}\ftW{6}{7}\ftB{6}{8}\ftW{6}{9}\ftB{6}{10}\ftW{6}{11}\ftB{6}{12}\ftW{7}{1}\ftB{7}{2}\cellmark{2}{4}\thr{3}{3}\thr{7}{4}
+\end{tikzpicture}
+\caption{$H=12$, last position}
+\end{subfigure}
+\caption{Waiting (\cref{thm:wait}). (a) The position after $\mv{444243221}$ with the threat $(3,3)$ (green circle). (b), (c) Black follows the same strategy while White delays as long as possible; the last positions with White to move. Pale stones were placed after (a). When White uses up column~$1$, Black makes a tempo move in row~$4$ of column~$2$ (gold frame), after which an even number of cells is left there. White's two remaining moves $(3,2)$ and $(7,3)$ both lose at once.}
+\label{fig:wait}
+\end{figure}
+
+\subsection{Waiting: a threat in an even column}
+\label{sec:wait2}
+
+A threat may also lie in an even column. Let $m$ be an open even column and $(m,t)$ a threat of Black with $t-n_m$ odd and $t\ge n_m+3$. If Black simply answered on top in this column, row $t$ would fall to White, and Black would lose his own threat. He has to change the order of play once, and this costs one tempo move.
+
+We treat rows $n_m+1$ to $t-2$ as a short column of its own, with an odd number of cells. When White takes its last cell, $(m,t-2)$, Black does not answer on top but makes a tempo move elsewhere. If White then plays $(m,t-1)$, Black plays $(m,t)$ and wins. Conversely, Black may also make a tempo move inside this short column. After that the players alternate as before, row $t-1$ falls to White and row $t$ to Black. As far as tempo moves are concerned, column~$m$ therefore behaves like an odd column in $E$ whose ``ceiling'' is row $t-2$.
+
+Accordingly, the cells available to White in column~$m$ are taken to be rows $n_m+1,\ n_m+3,\dots,t-2$ together with row $t-1$, and $U_m$ consists of rows $n_m+1$ to $t-1$. The cell $(m,t-1)$ may lie on top of White's own stone at $(m,t-2)$, so it is added to $N$. These two cells are adjacent. When $t=n_m+3$, condition (ii) of \cref{prop:finite} is therefore replaced by the requirement that the recorded part of column~$m$ has at most one white stone at its top.
+
+\begin{theorem}[Waiting, threat in an even column]
+\label{thm:wait2}
+Let a position match a pattern, with White to move and no four for either player; let $H$ be even, and let all threats that are used lie on the board. Let $m$ and $t$ be as above, let $P$, $N$ and $U_m$, modified as in the previous paragraph, satisfy the conditions of \cref{prop:finite}, and let $(E\cup\{m\},\,F,\,P)$ be tempo-sufficient. Then Black wins.
+\lean{C4W7.Check5Sound.checkPlan5_mode1_sound}
+\end{theorem}
+
+\begin{proof}
+The strategy is that of \cref{thm:wait} with two changes in column~$m$. When White plays $(m,t-2)$ and no tempo stone has been placed in this column, Black takes $f$ from \cref{def:tempo} and makes a tempo move in column~$f$. When White plays $(m,t-1)$, Black plays $(m,t)$ and wins. The tempo moves still add up: the number of open or closed odd columns is odd, and with column~$m$ it becomes even.
+
+White makes no four for the same reasons as before. The only new potential exceptional cell is $(m,t-1)$, and it is already in $N$. The only adjacent white stones that can appear in column~$m$ are $(m,t-2)$ and $(m,t-1)$, and the modified condition (ii) excludes a vertical four. Now column~$m$ is the anchor: when White is to move, row $t-1$ is always empty, so the board never fills up and the game can only end with a win for Black.
+\end{proof}
+
+\begin{figure}[!htbp]
+\centering
+\begin{subfigure}[b]{0.42\textwidth}\centering
+\begin{tikzpicture}[scale=0.42]
+\cfboard{7}{8}
+\stW{2}{1}\stW{2}{2}\stB{4}{1}\stW{4}{2}\stB{4}{3}\stB{4}{4}\stW{6}{1}\stB{6}{2}\stB{7}{1}\thr{5}{3}
+\end{tikzpicture}
+\caption{leaf}
+\end{subfigure}\hspace{8mm}
+\begin{subfigure}[b]{0.42\textwidth}\centering
+\begin{tikzpicture}[scale=0.42]
+\cfboard{7}{8}
+\ftW{1}{1}\ftB{1}{2}\ftW{1}{3}\ftB{1}{4}\ftW{1}{5}\ftB{1}{6}\ftW{1}{7}\ftB{1}{8}\stW{2}{1}\stW{2}{2}\ftW{2}{3}\ftB{2}{4}\ftW{2}{5}\ftB{2}{6}\ftW{2}{7}\ftB{2}{8}\ftW{3}{1}\ftB{3}{2}\stB{4}{1}\stW{4}{2}\stB{4}{3}\stB{4}{4}\ftW{4}{5}\ftB{4}{6}\ftW{4}{7}\ftB{4}{8}\ftW{5}{1}\stW{6}{1}\stB{6}{2}\ftW{6}{3}\ftB{6}{4}\ftW{6}{5}\ftB{6}{6}\ftW{6}{7}\ftB{6}{8}\stB{7}{1}\ftB{7}{2}\ftW{7}{3}\ftB{7}{4}\ftW{7}{5}\ftB{7}{6}\ftW{7}{7}\ftB{7}{8}\cellmark{7}{2}\thr{5}{3}\thr{3}{4}
+\end{tikzpicture}
+\caption{$H=8$, last position}
+\end{subfigure}
+\caption{A threat in an even column (\cref{thm:wait2}) at height $H=8$. (a) The position after $\mv{444242766}$. Black has $(4,4)$, $(6,2)$ and $(7,1)$, and the threat $(5,3)$ (green circle) is in the empty column~$5$. (b) The last position with White to move after White has delayed as long as possible. When White played $(5,1)$, Black did not answer at $(5,2)$ but made a tempo move in row~$2$ of column~$7$ (gold frame). White has two moves left: after $(5,2)$ Black completes the diagonal at $(5,3)$, and after $(3,3)$ he completes row~$4$ at $(3,4)$.}
+\label{fig:wait2}
+\end{figure}
+
+\begin{example}
+\label{ex:wait2}
+In \cref{fig:wait2}(a) the recorded heights are $0,2,0,4,0,2,1$. The only odd column is column~$7$, and no column is frozen. The threat $(5,3)$ is in column~$5$ with $t=n_5+3$. So the triple to check is $(\{5,7\},\varnothing,P)$: if White uses row~$1$ of column~$5$, Black makes his tempo move in column~$7$, and if White uses up column~$7$, Black makes it in column~$5$. The exceptional set has eight cells,
+\[
+  N=\{(1,1),\ (2,1),\ (2,2),\ (2,3),\ (3,1),\ (5,1),\ (5,2),\ (6,1)\}.
+\]
+Every non-vertical line through one of them contains a cell that White cannot get, also after the tempo moves. So once these nine stones are on the board, Black again wins at every even height $H\ge8$.
+\end{example}
+
+The two theorems say the same thing: if Black has a threat on an odd row and can guard all other lines, he can wait. A threat in an odd column costs nothing, a threat in an even column costs one tempo move. \cref{lem:count} ensures that the number of tempo moves is exactly right, and this is where we use that $H$ is even. If $H$ is odd, the number of open or closed odd columns is even, the same kind of waiting is one move short, and other endings are needed.
+
+\subsection{From leaves to the whole graph}
+\label{sec:graph}
+
+Double threats and the two kinds of waiting are positions that can be decided directly. We call them \emph{leaves}. Between the positions around the centre and the leaves Black has to make some active moves, and a certificate records them in a finite directed graph.
+
+Each node of the graph is a pattern with White to move. No recorded height exceeds an even bound $K$, $6\le K\le12$, with one exception: when White plays in row $K$ of a column, Black may add one more stone. A column whose recorded height reaches $K$ is closed automatically. A node is either a leaf, or it stores one answer to each possible white move. The white moves are of two kinds:
+\begin{enumerate}[label=(\alph*),nosep]
+  \item a move in an open column;
+  \item using up a closed odd column that is not frozen.
+\end{enumerate}
+Black has three kinds of answer: make four at once; play in an open column; make a tempo move in a closed odd column. After the answer Black may close further open columns. The resulting pattern, or its mirror image, must be a node with a smaller number. In addition, every node has to pass the check of \cref{prop:finite}, so that White has no four now and cannot make one with his next move in any open column.
+
+Other white moves in closed columns need not be listed. After Black's answer on top the position still matches the same pattern, with two empty cells fewer; and if White plays in row $t-1$ of a frozen column, Black wins at once.
+
+\begin{theorem}[Soundness of certificates]
+\label{thm:sound}
+Suppose that a graph passes the checks above, and let $H$ be even with $H\ge K+2$. Then on the board $7\times H$ Black wins from every position that matches a node of the graph, has White to move and contains no white four.
+\lean{C4W7.Check5Sound.check5All_sound}
+\end{theorem}
+
+\begin{proof}
+We use induction on the number of the node and, within it, on the number of empty cells of the real board. If Black already has a four there is nothing to prove. Leaves are covered by \cref{prop:double,thm:wait,thm:wait2}; threats lie in row $K+2$ or below, so they are on the board since $H\ge K+2$. Let the node not be a leaf. If White's move is in an open column or uses up an odd column, the graph stores Black's answer, and the position after it matches a node with a smaller number. If White's move is in a closed or flipped column and does not use it up, Black answers on top; two empty cells are gone and the node is the same. In a frozen column Black wins at once when White reaches row $t-1$. By \cref{prop:finite} White's move has not made a four in any of these cases, so the induction hypothesis applies. Reflection does not change who wins.
+\end{proof}
+
+The induction uses only the relation ``matches'', and $H$ appears nowhere in the graph. This is the whole reason why a finite graph is valid at infinitely many heights. A certificate for a single height uses the same checker with $K=H$. The top row is then known and the conditions can be relaxed slightly: the last cell of a flipped column belongs to Black, and the last cell of an odd column belongs to White only once he uses the column up.
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}[scale=0.40]
+\begin{scope}[shift={(0,0)}]\cfboardnr{7}{4}\stW{2}{1}\stB{4}{1}\stW{4}{2}\stB{4}{3}\stB{4}{4}\coordinate (rw) at (-0.25,2);\coordinate (re) at (7.25,2);\node[font=\small,anchor=west,align=left] at (7.35,2) {};\end{scope}
+\begin{scope}[shift={(14.5,5.5)}]\cfboardnr{7}{4}\stW{1}{1}\stW{1}{2}\stW{2}{1}\stB{4}{1}\stW{4}{2}\stB{4}{3}\stB{4}{4}\stB{5}{1}\stB{6}{1}\thr{3}{1}\thr{7}{1}\coordinate (aw) at (-0.25,2);\coordinate (ae) at (7.25,2);\node[font=\small,anchor=west,align=left] at (7.35,2) {double threat\\\scriptsize\cref{prop:double}};\end{scope}
+\begin{scope}[shift={(14.5,0)}]\cfboardnr{7}{4}\stB{1}{1}\stW{2}{1}\stB{2}{2}\stW{2}{3}\stW{3}{1}\stB{4}{1}\stW{4}{2}\stB{4}{3}\stB{4}{4}\thr{3}{3}\coordinate (bw) at (-0.25,2);\coordinate (be) at (7.25,2);\node[font=\small,anchor=west,align=left] at (7.35,2) {waiting, odd column\\\scriptsize\cref{thm:wait}};\end{scope}
+\begin{scope}[shift={(14.5,-5.5)}]\cfboardnr{7}{4}\stW{2}{1}\stW{2}{2}\stB{4}{1}\stW{4}{2}\stB{4}{3}\stB{4}{4}\stW{6}{1}\stB{6}{2}\stB{7}{1}\thr{5}{3}\coordinate (cw) at (-0.25,2);\coordinate (ce) at (7.25,2);\node[font=\small,anchor=west,align=left] at (7.35,2) {waiting, even column\\\scriptsize\cref{thm:wait2}};\end{scope}
+\draw[-{Stealth[length=2mm]},black!60] (re) -- node[font=\scriptsize,fill=white,inner sep=1.5pt,align=center] {W$1$ B$6$\\W$1$ B$5$} (aw);
+\draw[-{Stealth[length=2mm]},black!60] (re) -- node[font=\scriptsize,fill=white,inner sep=1.5pt,align=center] {W$3$ B$2$\\W$2$ B$1$} (bw);
+\draw[-{Stealth[length=2mm]},black!60] (re) -- node[font=\scriptsize,fill=white,inner sep=1.5pt,align=center] {W$2$ B$7$\\W$6$ B$6$} (cw);
+\end{tikzpicture}
+\caption{A corner of the example certificate; only the lowest four rows are drawn. The root is the position after $\mv{44424}$, White to move. The three positions on the right are leaves reached with nine stones, one for each way of deciding a leaf; green circles mark Black's threats. The label ``W$1$ B$6$'' on an arrow means that White plays in column~$1$ and Black answers in column~$6$.}
+\label{fig:graph}
+\end{figure}
+
+\begin{example}
+\label{ex:graph}
+The example certificate has $K=6$ and covers all even heights $H\ge8$. At the root $\mv{44424}$ Black answers white moves in columns $1$ to $7$ in columns $6$, $7$, $2$, $7$, $2$, $6$, $2$.
+
+The graph has $3{,}312$ nodes, of which $1{,}376$ are internal and $1{,}936$ are leaves. Among the leaves there are $296$ double threats and $1{,}640$ waiting positions; for $1{,}249$ of the latter \cref{thm:wait} suffices, and the other $391$ need \cref{thm:wait2}. The part in which Black really has to calculate is short, and most wins come from waiting.
+\end{example}
+
+\subsection{Summary}
+\label{sec:summary4}
+
+The results of this section directly handle a low centre: with $1$, $3$, $5$, $7$ or $9$ stones in the centre the recorded part of the certificates has a fixed bound, and \cref{thm:sound} is enough (\cref{sec:exact}). The centre itself, however, can be arbitrarily tall, and then the recorded part is no longer bounded. \cref{sec:block} introduces repeatable blocks, in which four rows of a model stand for $4,6,8,\dots$ rows of the real board, and \cref{sec:pair} uses centre pairs for an induction on the number of cells left in the centre. The nodes there are more complicated, but shift-down still holds White back, and the games still end with a double threat or with one of the two kinds of waiting.
+
+\begin{table}[!htbp]
+\centering
+\caption{Results of this section and their Lean declarations, all in the namespace \code{C4W7}. Lean counts columns and rows from $0$, so our cell $(c,y)$ is \code{(c-1, y-1)} there. Declarations marked $\dagger$ are private to their file.}
+\label{tab:lean4}
+\footnotesize
+\begin{tabularx}{\linewidth}{@{}L{5.2cm} Y@{}}
+\toprule
+\textbf{Paper} & \textbf{Lean declaration} \\
+\midrule
+\cref{def:pattern} (pattern) & \code{Check5Sound.Matches5}; \code{ShiftRule.ClaimevenCol}, \code{ShiftRule.FlippedCol} \\
+\cref{lem:alternate} & \code{ShiftRule.claimeven_cell_covered}, \code{ShiftRule.flipped_cell_covered}; \code{Check5Sound.claimeven_no_adj_white}$^\dagger$, \code{Check5Sound.flipped_no_adj_white}$^\dagger$ \\
+\cref{thm:shift} (shift-down) & \code{ShiftRule.shiftRule_flat}, \code{ShiftRule.shiftRule_dir} \\
+\cref{cor:uncovered} & \code{ShiftRule.shiftRule_of_coverInv} \\
+\cref{prop:finite} (finite check) & \code{Check5Sound.no_white_four_of_bitpar}$^\dagger$ \\
+\cref{prop:double} (double threat) & \code{double_threat_wins}, \code{Check5Sound.doubleThreat_sound}$^\dagger$ \\
+\cref{def:tempo} (tempo-sufficient) & \code{Check5Core.tempoCheck} \\
+\cref{thm:wait} (odd column) & \code{Check5Sound.checkPlan5_mode0_sound}$^\dagger$, \code{Check5Sound.tempoCheck_sound}$^\dagger$ \\
+\cref{thm:wait2} (even column) & \code{Check5Sound.checkPlan5_mode1_sound}$^\dagger$, \code{Check5Sound.tempoCheck_sound}$^\dagger$ \\
+\cref{thm:sound} (soundness) & \code{Check5Sound.check5All_sound}, \code{Check5Sound.check5All_root_sound} \\
+example certificate & module \code{Certs.Open_Univ08_3331}, file \code{Univ08_3331.c4e} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Explicit certificates}
+\label{sec:exact}
+
+In this section \cref{thm:sound} settles the positions with a low centre and all positions at heights up to $12$. In these certificates every recorded stone is written down individually. We call them \emph{explicit}, in contrast to the certificates with blocks in \cref{sec:block}. There are $43$ of them, with $12{,}674{,}992$ positions.
+
+\subsection{Two groups of results}
+
+Recall that $T_n$ is the position with $n$ stones in the centre and nothing elsewhere (\cref{sec:tower}).
+
+\begin{proposition}[Low centre, all sufficiently high boards]
+\label{prop:low}
+Let $H$ be even and $w\in\{1,2,3\}$. Black wins from $\play(T_n,w,\W)$ in the following cases:
+\begin{enumerate}[label=(\roman*),nosep]
+  \item $n\in\{1,3\}$, $H\ge8$;\hfill\leanref{C4W7.BaseHeights.open_univ08_tower1, open_univ08_tower3}
+  \item $n=5$, $H\ge10$;\hfill\leanref{C4W7.Main.univ10_c5}
+  \item $n\in\{7,9\}$, $H\ge12$.\hfill\leanref{C4W7.Main.univ12_c7, univ12_c9}
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+There is one certificate for each pair $(n,w)$, $15$ in all. The bound $K$ on the recorded heights is $6$, $8$ and $10$ in the three cases. The root of a certificate is the position after White has played in column~$w$ and Black has answered as in \cref{tab:replies}. The certificate passes the checks of \cref{sec:graph}. By \cref{thm:sound} Black wins from the root at every even height $H\ge K+2$, and hence also from the position before his answer.
+\end{proof}
+
+\begin{proposition}[Fixed heights]
+\label{prop:fixed}
+Black wins from $\play(T_n,w,\W)$, $w\in\{1,2,3\}$, and from $T_H$ in the following cases: $H=6$ and $n\in\{1,3,5\}$; $H=8$ and $n\in\{5,7\}$; $H=10$ and $n\in\{7,9\}$; $H=12$ and $n=11$.
+(Lean: private lemmas of \code{C4W7.BaseHeights}; \code{C4W7.Main.h10_c7}, \code{h10_c9}, \code{h12_c11}, \code{h10_full}, \code{h12_full})
+\end{proposition}
+
+\begin{proof}
+There is one certificate for a single height for each of these positions, $28$ in all. The rules are those of \cref{sec:above} with $K=H$. Since the top row is known, two more facts can be used. The last cell of an odd column belongs to White only once he uses the column up, and until then Black need not guard it. A flipped column has an even number of cells left, so its last cell always falls to Black. Accordingly these cells are removed from $P$; when White uses a column up, its last cell is added to $P$ and the check is repeated. The proof of soundness is the same as for \cref{thm:sound}, and in Lean one theorem covers both formats.
+\end{proof}
+
+Together the two propositions give all positions at heights $6$, $8$, $10$ and $12$, and with \cref{prop:tower} the main theorem at these four heights.
+
+The reason for having two formats is simple. A certificate that covers all $H\ge K+2$ presupposes that Black can win without knowing where the ceiling is, and the higher the centre, the larger $K$ has to be. For $n=7$ the certificates with $K=10$ are valid from $H=12$ on. At $H=8$ and $H=10$ Black needs to know the position of the ceiling, and each height gets its own certificates.
+
+\subsection{Black's first answers}
+\label{sec:replies}
+
+\begin{table}[!htbp]
+\centering
+\caption{Black's first answer (column) when White leaves the centre. When the centre is full and Black is to move, he plays in column~$5$ for $H=6,8$ and in column~$3$ for even $H\ge10$.}
+\label{tab:replies}
+\small
+\begin{tabular}{@{}l l c c c@{}}
+\toprule
+Centre & Height & White in~$1$ & White in~$2$ & White in~$3$ \\
+\midrule
+$n=1$ & $H=6$ & $3$ & $6$ & $6$ \\
+      & even $H\ge8$ & $6$ & $2$ & $6$ \\
+$n=3$ & even $H\ge6$ & $4$ & $4$ & $4$ \\
+$n=5$ & $H=6$ & $5$ & $2$ & $6$ \\
+      & $H=8$ & $4$ & $2$ & $4$ \\
+      & even $H\ge10$ & $7$ & $2$ & $6$ \\
+$n=7$ & $H=8$ & $5$ & $2$ & $6$ \\
+      & $H=10$ & $4$ & $2$ & $3$ \\
+      & even $H\ge12$ & $5$ & $2$ & $3$ \\
+$n=9$ & $H=10$ & $5$ & $2$ & $6$ \\
+      & even $H\ge12$ & $5$ & $2$ & $3$ \\
+odd $n\ge11$ & even $H>n$ & $5$ & $2$ & $6$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\cref{tab:replies} is the beginning of Black's strategy; its last row comes from \cref{sec:block,sec:pair}. A few things can be seen at a glance. If White leaves the centre when it holds three stones, Black always returns to it and plays $(4,4)$, so that $(4,3)$ and $(4,4)$ are two adjacent black stones. When White plays in column~$2$, Black almost always answers on top. From $11$ stones in the centre on, the first answer no longer depends on $n$ or $H$. The answers are not unique; the table lists those that the certificates use.
+
+\subsection{A complete game}
+\label{sec:game}
+
+\cref{fig:game} shows a complete game on the standard board, in which Black follows the certificate and White delays as long as he can. All the ideas of \cref{sec:above} occur in it.
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}[scale=0.62]
+\cfboard{7}{6}
+\stB{4}{1}\node[font=\tiny,text=white] at (3.5,0.5) {1};\stW{4}{2}\node[font=\tiny] at (3.5,1.5) {2};\stB{4}{3}\node[font=\tiny,text=white] at (3.5,2.5) {3};\stW{4}{4}\node[font=\tiny] at (3.5,3.5) {4};\stB{4}{5}\node[font=\tiny,text=white] at (3.5,4.5) {5};\stW{4}{6}\node[font=\tiny] at (3.5,5.5) {6};\stB{5}{1}\node[font=\tiny,text=white] at (4.5,0.5) {7};\stW{6}{1}\node[font=\tiny] at (5.5,0.5) {8};\stB{2}{1}\node[font=\tiny,text=white] at (1.5,0.5) {9};\stW{3}{1}\node[font=\tiny] at (2.5,0.5) {10};\stB{3}{2}\node[font=\tiny,text=white] at (2.5,1.5) {11};\stW{3}{3}\node[font=\tiny] at (2.5,2.5) {12};\stB{3}{4}\node[font=\tiny,text=white] at (2.5,3.5) {13};\stW{2}{2}\node[font=\tiny] at (1.5,1.5) {14};\stB{1}{1}\node[font=\tiny,text=white] at (0.5,0.5) {15};\stW{2}{3}\node[font=\tiny] at (1.5,2.5) {16};\stB{3}{5}\node[font=\tiny,text=white] at (2.5,4.5) {17};\stW{7}{1}\node[font=\tiny] at (6.5,0.5) {18};\stB{7}{2}\node[font=\tiny,text=white] at (6.5,1.5) {19};\stW{1}{2}\node[font=\tiny] at (0.5,1.5) {20};\stB{2}{4}\node[font=\tiny,text=white] at (1.5,3.5) {21};\stW{2}{5}\node[font=\tiny] at (1.5,4.5) {22};\stB{3}{6}\node[font=\tiny,text=white] at (2.5,5.5) {23};\stW{7}{3}\node[font=\tiny] at (6.5,2.5) {24};\stB{7}{4}\node[font=\tiny,text=white] at (6.5,3.5) {25};\stW{7}{5}\node[font=\tiny] at (6.5,4.5) {26};\stB{7}{6}\node[font=\tiny,text=white] at (6.5,5.5) {27};\stW{6}{2}\node[font=\tiny] at (5.5,1.5) {28};\stB{6}{3}\node[font=\tiny,text=white] at (5.5,2.5) {29};\stW{5}{2}\node[font=\tiny] at (4.5,1.5) {30};\stB{5}{3}\node[font=\tiny,text=white] at (4.5,2.5) {31};\stW{5}{4}\node[font=\tiny] at (4.5,3.5) {32};\stB{5}{5}\node[font=\tiny,text=white] at (4.5,4.5) {33};\thr{6}{5}
+\end{tikzpicture}\hspace{12mm}
+\begin{tikzpicture}[scale=0.62]
+\cfboard{7}{6}
+\fill[accent!30] (2,4) rectangle (6,5);\stB{4}{1}\node[font=\tiny,text=white] at (3.5,0.5) {1};\stW{4}{2}\node[font=\tiny] at (3.5,1.5) {2};\stB{4}{3}\node[font=\tiny,text=white] at (3.5,2.5) {3};\stW{4}{4}\node[font=\tiny] at (3.5,3.5) {4};\stB{4}{5}\node[font=\tiny,text=white] at (3.5,4.5) {5};\stW{4}{6}\node[font=\tiny] at (3.5,5.5) {6};\stB{5}{1}\node[font=\tiny,text=white] at (4.5,0.5) {7};\stW{6}{1}\node[font=\tiny] at (5.5,0.5) {8};\stB{2}{1}\node[font=\tiny,text=white] at (1.5,0.5) {9};\stW{3}{1}\node[font=\tiny] at (2.5,0.5) {10};\stB{3}{2}\node[font=\tiny,text=white] at (2.5,1.5) {11};\stW{3}{3}\node[font=\tiny] at (2.5,2.5) {12};\stB{3}{4}\node[font=\tiny,text=white] at (2.5,3.5) {13};\stW{2}{2}\node[font=\tiny] at (1.5,1.5) {14};\stB{1}{1}\node[font=\tiny,text=white] at (0.5,0.5) {15};\stW{2}{3}\node[font=\tiny] at (1.5,2.5) {16};\stB{3}{5}\node[font=\tiny,text=white] at (2.5,4.5) {17};\stW{7}{1}\node[font=\tiny] at (6.5,0.5) {18};\stB{7}{2}\node[font=\tiny,text=white] at (6.5,1.5) {19};\stW{1}{2}\node[font=\tiny] at (0.5,1.5) {20};\stB{2}{4}\node[font=\tiny,text=white] at (1.5,3.5) {21};\stW{2}{5}\node[font=\tiny] at (1.5,4.5) {22};\stB{3}{6}\node[font=\tiny,text=white] at (2.5,5.5) {23};\stW{7}{3}\node[font=\tiny] at (6.5,2.5) {24};\stB{7}{4}\node[font=\tiny,text=white] at (6.5,3.5) {25};\stW{7}{5}\node[font=\tiny] at (6.5,4.5) {26};\stB{7}{6}\node[font=\tiny,text=white] at (6.5,5.5) {27};\stW{6}{2}\node[font=\tiny] at (5.5,1.5) {28};\stB{6}{3}\node[font=\tiny,text=white] at (5.5,2.5) {29};\stW{5}{2}\node[font=\tiny] at (4.5,1.5) {30};\stB{5}{3}\node[font=\tiny,text=white] at (4.5,2.5) {31};\stW{5}{4}\node[font=\tiny] at (4.5,3.5) {32};\stB{5}{5}\node[font=\tiny,text=white] at (4.5,4.5) {33};\stW{1}{3}\node[font=\tiny] at (0.5,2.5) {34};\stB{1}{4}\node[font=\tiny,text=white] at (0.5,3.5) {35};\stW{1}{5}\node[font=\tiny] at (0.5,4.5) {36};\stB{1}{6}\node[font=\tiny,text=white] at (0.5,5.5) {37};\stW{2}{6}\node[font=\tiny] at (1.5,5.5) {38};\stB{5}{6}\node[font=\tiny,text=white] at (4.5,5.5) {39};\stW{6}{4}\node[font=\tiny] at (5.5,3.5) {40};\stB{6}{5}\node[font=\tiny,text=white] at (5.5,4.5) {41};\cellmark{5}{6}
+\end{tikzpicture}
+\caption{A game on $7\times6$; the numbers on the stones give the order of the moves: $\mv{4444445623}$ $\mv{3332123771}$ $\mv{2237777665}$ $\mv{55511112566}$. Left: the position after move $33$, White to move, with Black's threat $(6,5)$ (green circle). Right: the game ends with move $41$; the gold frame marks Black's tempo stone.}
+\label{fig:game}
+\end{figure}
+
+With the first six moves both players fill the centre, which gives the position $T_6$ of \cref{prop:tower}. Black plays in column~$5$ as in \cref{tab:replies}, and the certificate supplies his answers up to move $33$. The position is then a leaf. The recorded heights are $2,5,6,6,5,3,6$ and the odd columns are $2$, $5$ and $6$. The cell $(6,5)$ is a threat of Black, so column~$6$ is frozen at row~$5$, and it is the anchor. The certificate is no longer needed. In column~$1$ four cells are left and the players fill them alternately. With move $38$ White uses up column~$2$; Black cannot answer on top and makes his tempo move in column~$5$. Now only column~$6$ is left. White has to play $(6,4)$ with move $40$, and Black completes his four at $(6,5)$ with move $41$. Of the $42$ cells only the last one stays empty.
+
+\subsection{Size of the certificates}
+
+\begin{table}[!htbp]
+\centering
+\caption{Number of positions in the $43$ explicit certificates. ``Full'' means that the centre is full and Black is to move. The files and their digests are listed in Appendix~\ref{app:certs}.}
+\label{tab:exact}
+\small
+\begin{tabular}{@{}l c c r r r r@{}}
+\toprule
+Height & $n$ & $K$ & $w=1$ & $w=2$ & $w=3$ & Total \\
+\midrule
+$H=6$ & $1$ & $6$ & $9{,}978$ & $13{,}037$ & $49{,}092$ & $72{,}107$ \\
+ & $3$ & $6$ & $1{,}227$ & $853$ & $1{,}196$ & $3{,}276$ \\
+ & $5$ & $6$ & $11{,}077$ & $23{,}585$ & $8{,}639$ & $43{,}301$ \\
+ & full & $6$ & & & & $2{,}821$ \\
+$H=8$ & $5$ & $8$ & $11{,}310$ & $152{,}298$ & $28{,}334$ & $191{,}942$ \\
+ & $7$ & $8$ & $50{,}820$ & $68{,}608$ & $39{,}261$ & $158{,}689$ \\
+ & full & $8$ & & & & $7{,}879$ \\
+$H=10$ & $7$ & $10$ & $342{,}673$ & $1{,}523{,}565$ & $371{,}244$ & $2{,}237{,}482$ \\
+ & $9$ & $10$ & $252{,}186$ & $766{,}481$ & $161{,}368$ & $1{,}180{,}035$ \\
+ & full & $10$ & & & & $14{,}804$ \\
+$H=12$ & $11$ & $12$ & $359{,}136$ & $1{,}329{,}871$ & $1{,}103{,}097$ & $2{,}792{,}104$ \\
+ & full & $12$ & & & & $31{,}460$ \\
+\midrule
+even $H\ge8$ & $1$ & $6$ & $13{,}135$ & $74{,}430$ & $46{,}018$ & $133{,}583$ \\
+ & $3$ & $6$ & $3{,}156$ & $3{,}312$ & $2{,}301$ & $8{,}769$ \\
+even $H\ge10$ & $5$ & $8$ & $572{,}531$ & $103{,}293$ & $132{,}023$ & $807{,}847$ \\
+even $H\ge12$ & $7$ & $10$ & $640{,}512$ & $1{,}827{,}602$ & $181{,}811$ & $2{,}649{,}925$ \\
+ & $9$ & $10$ & $1{,}324{,}618$ & $935{,}157$ & $79{,}193$ & $2{,}338{,}968$ \\
+\midrule
+Total & & & & & & $12{,}674{,}992$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\cref{tab:exact} gives the number of positions in each certificate. The largest, for $n=7$, $w=2$ and $H\ge12$, has $1{,}827{,}602$ positions; the smallest, for $H=6$, $n=3$ and $w=2$, has only $853$. The $12{,}674{,}992$ positions consist of $7{,}133{,}449$ internal nodes, $5{,}266{,}850$ waiting leaves and $274{,}693$ double threats.
+
+\section{Repeatable blocks: one model for all heights}
+\label{sec:block}
+
+\cref{thm:sound} requires that the recorded heights of all columns stay below a fixed bound. The positions $\play(T_{H-1},w,\W)$, in which the centre has one empty cell left, violate this: the larger $H$, the more stones are recorded. But the additional stones bring nothing new. The centre alternates in colour, and so do the columns that Black has closed. On a board that is two rows higher the same pattern is drawn a little longer.
+
+We now make this precise. We take a \emph{model board} with $14$ rows and let its rows $7$ to $10$ stand for a stretch of $4+2k$ rows of the real board, where $k$ is any natural number. \cref{sec:model} explains how positions of the real board are written on the model. \cref{sec:fold} proves that all lines that have to be guarded are visible on the model. \cref{sec:blackline,sec:blocknodes} deal with Black's threats and with the moves of both players. Two situations need special care: Black making a tempo move inside the stretch (\cref{sec:entry}), and a threat in the first row above it (\cref{sec:toprow}). \cref{sec:stageone} states the soundness theorem and its consequence: Black wins at every even height $H\ge14$ when the centre is full or has one empty cell left.
+
+\subsection{Model and real board}
+\label{sec:model}
+
+\begin{definition}[Block]
+\label{def:block}
+Let $k\ge0$ and $H=14+2k$. We divide the board $7\times H$ into three parts, from bottom to top: the \emph{lower part}, rows $1$ to $6$; the \emph{block}, rows $7$ to $10+2k$; and the \emph{upper part}, rows $11+2k$ to $14+2k$. The board with $k=0$ is called the \emph{model}. A cell $(c,y)$ of the model has images on the real board:
+\begin{itemize}[nosep]
+  \item if $y\le10$, its \emph{lower image} is $(c,y)$;
+  \item if $y\ge8$, its \emph{upper image} is $(c,y+2k)$.
+\end{itemize}
+\lean{C4W7.Block.Img}
+\end{definition}
+
+The first four rows of the block can be reached from below and its last rows from above. A cell of the model inside the block above row~$7$ has two images, and they are an even number of rows apart.
+
+\begin{definition}[Pattern with a block]
+\label{def:blockpattern}
+A pattern on the model is given as in \cref{def:pattern}, with recorded heights $n_c\le7$ or $n_c\ge11$ only, and such that
+\begin{enumerate}[label=(\roman*)]
+  \item if $n_c\ge11$, the four stones of column~$c$ in the block alternate in colour;
+  \item if $n_c=7$, the stone at $(c,7)$ is black.
+\end{enumerate}
+A position on the real board with White to move \emph{matches} the pattern if each column satisfies one of the following:
+\begin{enumerate}[label=(\alph*)]
+  \item $n_c\le7$, the $n_c$ recorded stones agree with the model, and the stones above them are as the state requires;
+  \item $n_c\ge11$, and there are $n_c+2k$ recorded stones on the real board: the lower part agrees with the model, the colours alternate from row~$7$ up to row $10+2k$, and the stones of the upper part are those of the model in rows $11$ and higher, moved up by $2k$ rows; above them the stones are as the state requires;
+  \item the column is open and $n_c=6$ or $n_c=7$; the recorded stones agree with the model, and above them there may be any number of pairs ``white, black'' as long as White has not left the block, that is, as long as the column has at most $10+2k$ stones (for $n_c=6$) or $11+2k$ stones (for $n_c=7$). We say that such a column is \emph{in the block}.
+\end{enumerate}
+\lean{C4W7.Block.Matches}
+\end{definition}
+
+The third case is the heart of the matter. Once a column has reached the entrance of the block, Black answers every white stone in the block on top, and nothing changes on the model. The model does not record how tall the column is on the real board, and it does not need to. There are two kinds of columns in the block. If $n_c=6$, White enters the block first and gets its rows $1,3,5,\dots$. If $n_c=7$, the first row of the block is black and White gets rows $2,4,6,\dots$ of the block. White can leave the block at any time; the first stone with which he does so is in row $11$ of the model in the first case and in row $12$ in the second.
+
+\begin{figure}[!htbp]
+\centering
+\begin{subfigure}[b]{0.27\textwidth}\centering
+\begin{tikzpicture}[scale=0.31]
+\fill[softbg!55!gridgray!45] (0,6) rectangle (7,10);\draw[c4cell] (0,0) grid (7,14);\draw[c4frame] (0,0) rectangle (7,14);\node[c4lab,font=\tiny] at (0.5,-0.45) {1};\node[c4lab,font=\tiny] at (1.5,-0.45) {2};\node[c4lab,font=\tiny] at (2.5,-0.45) {3};\node[c4lab,font=\tiny] at (3.5,-0.45) {4};\node[c4lab,font=\tiny] at (4.5,-0.45) {5};\node[c4lab,font=\tiny] at (5.5,-0.45) {6};\node[c4lab,font=\tiny] at (6.5,-0.45) {7};\draw[black!70,line width=0.7pt] (0,6) -- (7,6) (0,10) -- (7,10);\node[c4lab,font=\tiny,anchor=east] at (-0.12,0.5) {1};\node[c4lab,font=\tiny,anchor=east] at (-0.12,5.5) {6};\node[c4lab,font=\tiny,anchor=east] at (-0.12,6.5) {7};\node[c4lab,font=\tiny,anchor=east] at (-0.12,9.5) {10};\node[c4lab,font=\tiny,anchor=east] at (-0.12,10.5) {11};\node[c4lab,font=\tiny,anchor=east] at (-0.12,13.5) {14};\stW{1}{1}\stW{3}{1}\stB{3}{2}\stB{4}{1}\stW{4}{2}\stB{4}{3}\stW{4}{4}\stB{4}{5}\stW{4}{6}\stB{4}{7}\stW{4}{8}\stB{4}{9}\stW{4}{10}\stB{4}{11}\stW{4}{12}\stB{4}{13}\stW{4}{14}\stB{5}{1}\stW{5}{2}\stB{5}{3}\stW{5}{4}\stB{5}{5}\stW{5}{6}\stB{5}{7}\stW{5}{8}\stB{5}{9}\stW{5}{10}\stB{5}{11}\stW{5}{12}\stB{5}{13}\stW{5}{14}\stW{6}{1}\stB{6}{2}\stW{6}{3}\stB{6}{4}\stW{6}{5}\stB{6}{6}\stW{6}{7}\stB{6}{8}\stW{6}{9}\stB{6}{10}\stB{6}{11}\stB{6}{12}\thr{7}{11}\cellmark{3}{2}
+\end{tikzpicture}
+\caption{$H=14$, $k=0$}
+\end{subfigure}\hspace{9mm}
+\begin{subfigure}[b]{0.27\textwidth}\centering
+\begin{tikzpicture}[scale=0.31]
+\fill[softbg!55!gridgray!45] (0,6) rectangle (7,12);\draw[c4cell] (0,0) grid (7,16);\draw[c4frame] (0,0) rectangle (7,16);\node[c4lab,font=\tiny] at (0.5,-0.45) {1};\node[c4lab,font=\tiny] at (1.5,-0.45) {2};\node[c4lab,font=\tiny] at (2.5,-0.45) {3};\node[c4lab,font=\tiny] at (3.5,-0.45) {4};\node[c4lab,font=\tiny] at (4.5,-0.45) {5};\node[c4lab,font=\tiny] at (5.5,-0.45) {6};\node[c4lab,font=\tiny] at (6.5,-0.45) {7};\draw[black!70,line width=0.7pt] (0,6) -- (7,6) (0,12) -- (7,12);\node[c4lab,font=\tiny,anchor=east] at (-0.12,0.5) {1};\node[c4lab,font=\tiny,anchor=east] at (-0.12,5.5) {6};\node[c4lab,font=\tiny,anchor=east] at (-0.12,6.5) {7};\node[c4lab,font=\tiny,anchor=east] at (-0.12,11.5) {12};\node[c4lab,font=\tiny,anchor=east] at (-0.12,12.5) {13};\node[c4lab,font=\tiny,anchor=east] at (-0.12,15.5) {16};\stW{1}{1}\stW{3}{1}\stB{3}{2}\stB{4}{1}\stW{4}{2}\stB{4}{3}\stW{4}{4}\stB{4}{5}\stW{4}{6}\stB{4}{7}\stW{4}{8}\stB{4}{9}\stW{4}{10}\stB{4}{11}\stW{4}{12}\stB{4}{13}\stW{4}{14}\stB{4}{15}\stW{4}{16}\stB{5}{1}\stW{5}{2}\stB{5}{3}\stW{5}{4}\stB{5}{5}\stW{5}{6}\stB{5}{7}\stW{5}{8}\stB{5}{9}\stW{5}{10}\stB{5}{11}\stW{5}{12}\stB{5}{13}\stW{5}{14}\stB{5}{15}\stW{5}{16}\stW{6}{1}\stB{6}{2}\stW{6}{3}\stB{6}{4}\stW{6}{5}\stB{6}{6}\stW{6}{7}\stB{6}{8}\stW{6}{9}\stB{6}{10}\stW{6}{11}\stB{6}{12}\stB{6}{13}\stB{6}{14}\thr{7}{13}\cellmark{3}{2}
+\end{tikzpicture}
+\caption{$H=16$, $k=1$}
+\end{subfigure}\hspace{9mm}
+\begin{subfigure}[b]{0.27\textwidth}\centering
+\begin{tikzpicture}[scale=0.31]
+\fill[softbg!55!gridgray!45] (0,6) rectangle (7,14);\draw[c4cell] (0,0) grid (7,18);\draw[c4frame] (0,0) rectangle (7,18);\node[c4lab,font=\tiny] at (0.5,-0.45) {1};\node[c4lab,font=\tiny] at (1.5,-0.45) {2};\node[c4lab,font=\tiny] at (2.5,-0.45) {3};\node[c4lab,font=\tiny] at (3.5,-0.45) {4};\node[c4lab,font=\tiny] at (4.5,-0.45) {5};\node[c4lab,font=\tiny] at (5.5,-0.45) {6};\node[c4lab,font=\tiny] at (6.5,-0.45) {7};\draw[black!70,line width=0.7pt] (0,6) -- (7,6) (0,14) -- (7,14);\node[c4lab,font=\tiny,anchor=east] at (-0.12,0.5) {1};\node[c4lab,font=\tiny,anchor=east] at (-0.12,5.5) {6};\node[c4lab,font=\tiny,anchor=east] at (-0.12,6.5) {7};\node[c4lab,font=\tiny,anchor=east] at (-0.12,13.5) {14};\node[c4lab,font=\tiny,anchor=east] at (-0.12,14.5) {15};\node[c4lab,font=\tiny,anchor=east] at (-0.12,17.5) {18};\stW{1}{1}\stW{3}{1}\stB{3}{2}\stB{4}{1}\stW{4}{2}\stB{4}{3}\stW{4}{4}\stB{4}{5}\stW{4}{6}\stB{4}{7}\stW{4}{8}\stB{4}{9}\stW{4}{10}\stB{4}{11}\stW{4}{12}\stB{4}{13}\stW{4}{14}\stB{4}{15}\stW{4}{16}\stB{4}{17}\stW{4}{18}\stB{5}{1}\stW{5}{2}\stB{5}{3}\stW{5}{4}\stB{5}{5}\stW{5}{6}\stB{5}{7}\stW{5}{8}\stB{5}{9}\stW{5}{10}\stB{5}{11}\stW{5}{12}\stB{5}{13}\stW{5}{14}\stB{5}{15}\stW{5}{16}\stB{5}{17}\stW{5}{18}\stW{6}{1}\stB{6}{2}\stW{6}{3}\stB{6}{4}\stW{6}{5}\stB{6}{6}\stW{6}{7}\stB{6}{8}\stW{6}{9}\stB{6}{10}\stW{6}{11}\stB{6}{12}\stW{6}{13}\stB{6}{14}\stB{6}{15}\stB{6}{16}\thr{7}{15}\cellmark{3}{2}
+\end{tikzpicture}
+\caption{$H=18$, $k=2$}
+\end{subfigure}
+\caption{One pattern at three heights $H=14+2k$, $k=0,1,2$. The block is shaded and the green circle is Black's threat; the board on the left is the model. The moves are $\mv{4}^{H-1}\,\mv{15}\,\mv{6}^{H-4}\,\mv{4655\,36}\,\mv{5}^{H-3}\,\mv{3}$. The centre is full, column~$5$ is used up, column~$6$ has $H-2$ stones, and column~$3$ is flipped (the gold frame marks the tempo stone). The threat $(7,H-3)$ comes from the three black stones in row $H-3$ and moves up together with the upper part.}
+\label{fig:model}
+\end{figure}
+
+The position in \cref{fig:model} is taken from the certificate for a centre with one empty cell and White in column~$1$. It is a leaf, and Black waits in the same way on all three boards. The threat lies in the empty column~$7$, so \cref{thm:wait2} is used.
+
+\begin{lemma}[Support inside the block]
+\label{lem:blockcov}
+Let a position on the real board match a pattern with a block, and suppose that from then on Black only answers on top inside the block. Then every white stone in the block above row~$7$ is supported.
+\lean{C4W7.Block.cov_blk}
+\end{lemma}
+
+\begin{proof}
+The stones in the block are recorded stones, which alternate in colour, or pairs ``white, black'', or a single black tempo stone. So the stone directly below a white one is black whenever it lies in the block too.
+\end{proof}
+
+\subsection{Folding the block: all lines to guard are on the model}
+\label{sec:fold}
+
+On the model we define the cells $P$ available to White and the exceptional set $N$ as in \cref{sec:finite}. In columns that are closed or in the block, the cells are chosen by parity, and this parity does not change along the block. By \cref{lem:blockcov} the cells in rows $8$ to $10$ of the block are not put into $N$. Since $2k$ is even, a white stone of the real board still lies in $P$ when it is carried back to the model:
+
+\begin{lemma}
+\label{lem:image}
+Let a position on the real board match the pattern and let $(c,y)$ be a white stone. If $y\le10$, then $(c,y)\in P$; if $y\ge8+2k$, then $(c,y-2k)\in P$. If the stone is exceptional, then either $y\le7$ and $(c,y)\in N$, or $y\ge11+2k$ and $(c,y-2k)\in N$.
+\leanref{C4W7.Block.white_old, C4W7.Block.cov_lo, C4W7.Block.cov_hi}
+\end{lemma}
+
+\begin{proof}
+For white stones of the recorded part this is \cref{def:blockpattern}, cell by cell. Above the recorded part, in columns that are closed, used up or in the block, the rows of white stones have the same parity as $n_c+1$ (or $n_c+2k+1$), and subtracting $2k$ does not change it; in flipped columns $P$ contains all cells above the recorded part. The last claim follows from \cref{lem:blockcov}: an exceptional stone is not in rows $8$ to $10+2k$, so it is in the first row of the block, below the block, or in the upper part, where the real board agrees with the model cell by cell up to the shift by $2k$ rows.
+\end{proof}
+
+\begin{proposition}[Folding]
+\label{prop:fold}
+Let a position on the real board match a pattern with a block, and let Black have no four. If on the model no non-vertical line of four cells is contained in $P$ and meets $N$, then White has no non-vertical four on the real board.
+\lean{C4W7.Block.flat_fold}
+\end{proposition}
+
+\begin{proof}
+Let $L$ be a non-vertical white four. By \cref{cor:uncovered} it contains an exceptional stone $z$. The four cells of $L$ lie within four consecutive rows.
+\begin{enumerate}[label=(\arabic*),nosep]
+  \item If $z$ is in row~$7$ or below, then $L$ is in rows up to $10$. By \cref{lem:image} the same four cells on the model lie in $P$, and one of them lies in $N$.
+  \item Otherwise $z$ is in row $11+2k$ or above, and $L$ is in rows $8+2k$ and above. Moving $L$ down by $2k$ rows gives a line on the model that lies in $P$ and meets $N$.
+\end{enumerate}
+Both cases contradict the assumption.
+\end{proof}
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}[baseline=(current bounding box.south)]\node[inner sep=0] (L) at (0,0) {\begin{tikzpicture}[scale=0.33]
+\fill[softbg!55!gridgray!45] (0,6) rectangle (7,14);\draw[c4cell] (0,0) grid (7,18);\draw[c4frame] (0,0) rectangle (7,18);\node[c4lab,font=\tiny] at (0.5,-0.45) {1};\node[c4lab,font=\tiny] at (1.5,-0.45) {2};\node[c4lab,font=\tiny] at (2.5,-0.45) {3};\node[c4lab,font=\tiny] at (3.5,-0.45) {4};\node[c4lab,font=\tiny] at (4.5,-0.45) {5};\node[c4lab,font=\tiny] at (5.5,-0.45) {6};\node[c4lab,font=\tiny] at (6.5,-0.45) {7};\draw[black!70,line width=0.7pt] (0,6) -- (7,6) (0,14) -- (7,14);\node[c4lab,font=\tiny,anchor=east] at (-0.12,0.5) {1};\node[c4lab,font=\tiny,anchor=east] at (-0.12,5.5) {6};\node[c4lab,font=\tiny,anchor=east] at (-0.12,6.5) {7};\node[c4lab,font=\tiny,anchor=east] at (-0.12,13.5) {14};\node[c4lab,font=\tiny,anchor=east] at (-0.12,14.5) {15};\node[c4lab,font=\tiny,anchor=east] at (-0.12,17.5) {18};\draw[primary,line width=2.2pt,line cap=round] (0.5,3.5) -- (3.5,6.5);\fill[primary] (0.5,3.5) circle (0.2);\fill[primary] (1.5,4.5) circle (0.2);\fill[primary] (2.5,5.5) circle (0.2);\fill[primary] (3.5,6.5) circle (0.2);\node[font=\small,text=primary] at (3.6,7.45) {$a$};\draw[gridgray!60!black,line width=2.2pt,line cap=round] (2.5,8.5) -- (5.5,11.5);\fill[gridgray!60!black] (2.5,8.5) circle (0.2);\fill[gridgray!60!black] (3.5,9.5) circle (0.2);\fill[gridgray!60!black] (4.5,10.5) circle (0.2);\fill[gridgray!60!black] (5.5,11.5) circle (0.2);\node[font=\small,text=gridgray!60!black] at (5.6,12.45) {$b$};\draw[accent,line width=2.2pt,line cap=round] (3.5,12.5) -- (6.5,15.5);\fill[accent] (3.5,12.5) circle (0.2);\fill[accent] (4.5,13.5) circle (0.2);\fill[accent] (5.5,14.5) circle (0.2);\fill[accent] (6.5,15.5) circle (0.2);\node[font=\small,text=accent] at (6.6,16.45) {$c$};
+\end{tikzpicture}};\node[inner sep=0,anchor=south] (R) at (6.6,0 |- L.south) {\begin{tikzpicture}[scale=0.33]
+\fill[softbg!55!gridgray!45] (0,6) rectangle (7,10);\draw[c4cell] (0,0) grid (7,14);\draw[c4frame] (0,0) rectangle (7,14);\node[c4lab,font=\tiny] at (0.5,-0.45) {1};\node[c4lab,font=\tiny] at (1.5,-0.45) {2};\node[c4lab,font=\tiny] at (2.5,-0.45) {3};\node[c4lab,font=\tiny] at (3.5,-0.45) {4};\node[c4lab,font=\tiny] at (4.5,-0.45) {5};\node[c4lab,font=\tiny] at (5.5,-0.45) {6};\node[c4lab,font=\tiny] at (6.5,-0.45) {7};\draw[black!70,line width=0.7pt] (0,6) -- (7,6) (0,10) -- (7,10);\node[c4lab,font=\tiny,anchor=east] at (-0.12,0.5) {1};\node[c4lab,font=\tiny,anchor=east] at (-0.12,5.5) {6};\node[c4lab,font=\tiny,anchor=east] at (-0.12,6.5) {7};\node[c4lab,font=\tiny,anchor=east] at (-0.12,9.5) {10};\node[c4lab,font=\tiny,anchor=east] at (-0.12,10.5) {11};\node[c4lab,font=\tiny,anchor=east] at (-0.12,13.5) {14};\draw[primary,line width=2.2pt,line cap=round] (0.5,3.5) -- (3.5,6.5);\fill[primary] (0.5,3.5) circle (0.2);\fill[primary] (1.5,4.5) circle (0.2);\fill[primary] (2.5,5.5) circle (0.2);\fill[primary] (3.5,6.5) circle (0.2);\node[font=\small,text=primary] at (3.6,7.45) {$a$};\draw[accent,line width=2.2pt,line cap=round] (3.5,8.5) -- (6.5,11.5);\fill[accent] (3.5,8.5) circle (0.2);\fill[accent] (4.5,9.5) circle (0.2);\fill[accent] (5.5,10.5) circle (0.2);\fill[accent] (6.5,11.5) circle (0.2);\node[font=\small,text=accent] at (6.6,12.45) {$c$};
+\end{tikzpicture}};\end{tikzpicture}
+\caption{Folding (\cref{prop:fold}). Left: three diagonals on the real board of height $H=18$. Right: the model. Line $a$, which crosses the lower edge of the block, is on the model unchanged. Line $c$, which crosses the upper edge, moves down by $2k=4$ rows. Line $b$ lies inside the block and avoids its first row; every white stone on it is supported, so White never completes it and it need not appear on the model.}
+\label{fig:fold}
+\end{figure}
+
+A line of four cells spans at most four rows, and the block has at least four. So a line never meets both the lower and the upper part, which is why the block of the model has four rows. Vertical lines cause no trouble either: no two white stones are adjacent above the recorded part, and none inside the block. Hence the conditions of \cref{prop:finite} are checked once on the model and hold at every height $H=14+2k$.
+
+\subsection{Threats of Black}
+\label{sec:blackline}
+
+Black's lines also have to be carried from the model to the real board. A line of four cells on the model can use lower images if its highest row is at most $10$ and upper images if its lowest row is at least $8$. At least one of the two is always the case.
+
+\begin{lemma}
+\label{lem:blackline}
+Let a line of four cells on the model contain $(c,t)$ and let the other three cells hold recorded black stones. If the line is in rows up to $10$, then Black makes four on the real board as soon as he has $(c,t)$. If it is in rows $8$ and above, he makes four as soon as he has $(c,t+2k)$.
+\lean{C4W7.Block.bw_real}
+\end{lemma}
+
+\begin{proof}
+Recorded black stones in rows up to $10$ are at the same place on the real board: columns that have passed the block agree with the model in its first four rows. Recorded black stones in rows $8$ and above belong to columns with $n_c\ge11$. These alternate in colour in the block, so moving them up by $2k$ rows does not change their colour.
+\end{proof}
+
+A threat obtained from lower images stands in row $t$, one obtained from upper images in row $t+2k$ of the real board. Threats freeze columns by the rules of \cref{sec:wait}, with one difference. A threat that lies inside the block on the model and comes only from an upper image is higher up on higher boards. It prevents White from leaving the block, but not from taking the first few rows of the block. When we compute $P$, such a threat therefore takes the cells from row $11$ on away from White, while the cells inside the block remain available to him. Black can win at once if the next cell of a column is a threat; for this we use only cells whose place on the real board is determined, that is, next cells in row~$7$ or below or in row $11$ or above of the model.
+
+\subsection{Moves and nodes}
+\label{sec:blocknodes}
+
+The nodes of a certificate are now patterns with a block. White has one more kind of move than in \cref{sec:graph}:
+\begin{enumerate}[label=(\alph*),nosep]
+  \item a move in an open column that is not in the block;
+  \item using up a closed odd column that is not frozen;
+  \item \emph{leaving the block} in a column that is in the block, provided that no threat of Black is in the way. White climbs, Black answers each stone on top, until White plays in row $11$ (for $n_c=6$) or row $12$ (for $n_c=7$) of the model.
+\end{enumerate}
+After a move of the third kind all stones of the column are recorded, and the recorded height becomes $11$ or $12$. Other white moves inside the block need not be listed, because after Black's answer the position matches the same pattern. For a move of the third kind the stone that leaves the block is added to $P$ and the conditions of \cref{prop:finite} are checked again.
+
+Black's answers are: to make four at once; to play in an open column that is not in the block; to make a tempo move in an odd column that is closed or in the block, which flips it; and the tempo move into the block described next. When White has just played in row~$6$ of a column, Black knows that the column has exactly six stones, and he may also play directly in the first row of the block.
+
+\subsection{A tempo move into the block}
+\label{sec:entry}
+
+When Black has a free move, he can play it in a column that is in the block with $n_c=6$. The row in which the stone lands depends on how far White has already climbed: after $j$ pairs it lands in row $2j+1$ of the block. The model does not show $j$, but Black sees the real board and knows which case he is in. The certificate gives a successor for each of three cases.
+
+\begin{figure}[!htbp]
+\centering
+\begin{subfigure}[b]{0.235\textwidth}\centering
+\begin{tikzpicture}[scale=0.29]
+\fill[softbg!55!gridgray!45] (0,6) rectangle (7,12);\draw[c4cell] (0,0) grid (7,16);\draw[c4frame] (0,0) rectangle (7,16);\node[c4lab,font=\tiny] at (0.5,-0.45) {1};\node[c4lab,font=\tiny] at (1.5,-0.45) {2};\node[c4lab,font=\tiny] at (2.5,-0.45) {3};\node[c4lab,font=\tiny] at (3.5,-0.45) {4};\node[c4lab,font=\tiny] at (4.5,-0.45) {5};\node[c4lab,font=\tiny] at (5.5,-0.45) {6};\node[c4lab,font=\tiny] at (6.5,-0.45) {7};\draw[black!70,line width=0.7pt] (0,6) -- (7,6) (0,12) -- (7,12);\node[c4lab,font=\tiny,anchor=east] at (-0.12,0.5) {1};\node[c4lab,font=\tiny,anchor=east] at (-0.12,5.5) {6};\node[c4lab,font=\tiny,anchor=east] at (-0.12,6.5) {7};\node[c4lab,font=\tiny,anchor=east] at (-0.12,11.5) {12};\node[c4lab,font=\tiny,anchor=east] at (-0.12,12.5) {13};\node[c4lab,font=\tiny,anchor=east] at (-0.12,15.5) {16};\stW{1}{1}\stB{4}{1}\stW{4}{2}\stB{4}{3}\stW{4}{4}\stB{4}{5}\stW{4}{6}\stB{4}{7}\stW{4}{8}\stB{4}{9}\stW{4}{10}\stB{4}{11}\stW{4}{12}\stB{4}{13}\stW{4}{14}\stB{4}{15}\stW{4}{16}\stB{5}{1}\stW{6}{1}\stB{6}{2}\stW{6}{3}\stB{6}{4}\stW{6}{5}\stB{6}{6}\stB{6}{7}\cellmark{6}{7}
+\end{tikzpicture}
+\caption{$j=0$}
+\end{subfigure}\hfill
+\begin{subfigure}[b]{0.235\textwidth}\centering
+\begin{tikzpicture}[scale=0.29]
+\fill[softbg!55!gridgray!45] (0,6) rectangle (7,12);\draw[c4cell] (0,0) grid (7,16);\draw[c4frame] (0,0) rectangle (7,16);\node[c4lab,font=\tiny] at (0.5,-0.45) {1};\node[c4lab,font=\tiny] at (1.5,-0.45) {2};\node[c4lab,font=\tiny] at (2.5,-0.45) {3};\node[c4lab,font=\tiny] at (3.5,-0.45) {4};\node[c4lab,font=\tiny] at (4.5,-0.45) {5};\node[c4lab,font=\tiny] at (5.5,-0.45) {6};\node[c4lab,font=\tiny] at (6.5,-0.45) {7};\draw[black!70,line width=0.7pt] (0,6) -- (7,6) (0,12) -- (7,12);\node[c4lab,font=\tiny,anchor=east] at (-0.12,0.5) {1};\node[c4lab,font=\tiny,anchor=east] at (-0.12,5.5) {6};\node[c4lab,font=\tiny,anchor=east] at (-0.12,6.5) {7};\node[c4lab,font=\tiny,anchor=east] at (-0.12,11.5) {12};\node[c4lab,font=\tiny,anchor=east] at (-0.12,12.5) {13};\node[c4lab,font=\tiny,anchor=east] at (-0.12,15.5) {16};\stW{1}{1}\stB{4}{1}\stW{4}{2}\stB{4}{3}\stW{4}{4}\stB{4}{5}\stW{4}{6}\stB{4}{7}\stW{4}{8}\stB{4}{9}\stW{4}{10}\stB{4}{11}\stW{4}{12}\stB{4}{13}\stW{4}{14}\stB{4}{15}\stW{4}{16}\stB{5}{1}\stW{6}{1}\stB{6}{2}\stW{6}{3}\stB{6}{4}\stW{6}{5}\stB{6}{6}\stW{6}{7}\stB{6}{8}\stB{6}{9}\cellmark{6}{9}
+\end{tikzpicture}
+\caption{$j=1$}
+\end{subfigure}\hfill
+\begin{subfigure}[b]{0.235\textwidth}\centering
+\begin{tikzpicture}[scale=0.29]
+\fill[softbg!55!gridgray!45] (0,6) rectangle (7,12);\draw[c4cell] (0,0) grid (7,16);\draw[c4frame] (0,0) rectangle (7,16);\node[c4lab,font=\tiny] at (0.5,-0.45) {1};\node[c4lab,font=\tiny] at (1.5,-0.45) {2};\node[c4lab,font=\tiny] at (2.5,-0.45) {3};\node[c4lab,font=\tiny] at (3.5,-0.45) {4};\node[c4lab,font=\tiny] at (4.5,-0.45) {5};\node[c4lab,font=\tiny] at (5.5,-0.45) {6};\node[c4lab,font=\tiny] at (6.5,-0.45) {7};\draw[black!70,line width=0.7pt] (0,6) -- (7,6) (0,12) -- (7,12);\node[c4lab,font=\tiny,anchor=east] at (-0.12,0.5) {1};\node[c4lab,font=\tiny,anchor=east] at (-0.12,5.5) {6};\node[c4lab,font=\tiny,anchor=east] at (-0.12,6.5) {7};\node[c4lab,font=\tiny,anchor=east] at (-0.12,11.5) {12};\node[c4lab,font=\tiny,anchor=east] at (-0.12,12.5) {13};\node[c4lab,font=\tiny,anchor=east] at (-0.12,15.5) {16};\stW{1}{1}\stB{4}{1}\stW{4}{2}\stB{4}{3}\stW{4}{4}\stB{4}{5}\stW{4}{6}\stB{4}{7}\stW{4}{8}\stB{4}{9}\stW{4}{10}\stB{4}{11}\stW{4}{12}\stB{4}{13}\stW{4}{14}\stB{4}{15}\stW{4}{16}\stB{5}{1}\stW{6}{1}\stB{6}{2}\stW{6}{3}\stB{6}{4}\stW{6}{5}\stB{6}{6}\stW{6}{7}\stB{6}{8}\stW{6}{9}\stB{6}{10}\stB{6}{11}\cellmark{6}{11}
+\end{tikzpicture}
+\caption{$j=2$}
+\end{subfigure}\hfill
+\begin{subfigure}[b]{0.235\textwidth}\centering
+\begin{tikzpicture}[scale=0.29]
+\fill[softbg!55!gridgray!45] (0,6) rectangle (7,12);\draw[c4cell] (0,0) grid (7,16);\draw[c4frame] (0,0) rectangle (7,16);\node[c4lab,font=\tiny] at (0.5,-0.45) {1};\node[c4lab,font=\tiny] at (1.5,-0.45) {2};\node[c4lab,font=\tiny] at (2.5,-0.45) {3};\node[c4lab,font=\tiny] at (3.5,-0.45) {4};\node[c4lab,font=\tiny] at (4.5,-0.45) {5};\node[c4lab,font=\tiny] at (5.5,-0.45) {6};\node[c4lab,font=\tiny] at (6.5,-0.45) {7};\draw[black!70,line width=0.7pt] (0,6) -- (7,6) (0,12) -- (7,12);\node[c4lab,font=\tiny,anchor=east] at (-0.12,0.5) {1};\node[c4lab,font=\tiny,anchor=east] at (-0.12,5.5) {6};\node[c4lab,font=\tiny,anchor=east] at (-0.12,6.5) {7};\node[c4lab,font=\tiny,anchor=east] at (-0.12,11.5) {12};\node[c4lab,font=\tiny,anchor=east] at (-0.12,12.5) {13};\node[c4lab,font=\tiny,anchor=east] at (-0.12,15.5) {16};\stW{1}{1}\stB{4}{1}\stW{4}{2}\stB{4}{3}\stW{4}{4}\stB{4}{5}\stW{4}{6}\stB{4}{7}\stW{4}{8}\stB{4}{9}\stW{4}{10}\stB{4}{11}\stW{4}{12}\stB{4}{13}\stW{4}{14}\stB{4}{15}\stW{4}{16}\stB{5}{1}\stW{6}{1}\stB{6}{2}\stW{6}{3}\stB{6}{4}\stW{6}{5}\stB{6}{6}\stW{6}{7}\stB{6}{8}\stW{6}{9}\stB{6}{10}\stW{6}{11}\stB{6}{12}\stB{6}{13}\cellmark{6}{13}
+\end{tikzpicture}
+\caption{$j=3$}
+\end{subfigure}
+\caption{A tempo move into the block, $H=16$, where the block has six rows. The moves are $\mv{4}^{15}\,\mv{15}\,\mv{6}^{6}\,\mv{6}^{2j}\,\mv{4}\,\mv{6}$: White takes the last cell of the centre, and Black plays his free move in column~$6$ (gold frame). (a) $j=0$: the tempo stone is in the first row of the block. (b), (c) $j=1,2$: it is inside the block. (d) $j=3$: White has climbed through the whole block, and the stone is in the first row above it.}
+\label{fig:entry}
+\end{figure}
+
+\begin{definition}[Three cases of a tempo move into the block]
+\label{def:entry}
+Let column~$c$ be in the block with $n_c=6$. After Black makes a tempo move there, the new pattern is as follows.
+\begin{enumerate}[label=(\Alph*)]
+  \item The tempo stone is in the first row of the block: $n_c=7$, $(c,7)$ is black, and the column is still in the block.
+  \item The tempo stone is in the first row above the block: White has climbed through the whole block, $n_c=11$, White has rows $7$ and $9$ of the block, and $(c,11)$ is black.
+  \item The tempo stone is inside the block: the order of colours changes there, ``white, black'' below and ``black, white'' from the tempo stone on. We call such a column \emph{mixed}. It is written with $n_c=7$; all four cells in the block count as available to White, and none of them counts as recorded.
+\end{enumerate}
+\end{definition}
+
+Half of the stones in a mixed column are black, but their rows depend on where the tempo stone is, so they cannot be treated as recorded cells. Only the following three facts can be used; they hold wherever the tempo stone is.
+
+\begin{lemma}[Usable black stones of a mixed column]
+\label{lem:mixed}
+Let column~$c$ be mixed, with the tempo stone in row $e+1$ of the block, where $e$ is even and $2\le e\le 2+2k$.
+\begin{enumerate}[label=(\roman*)]
+  \item The second row of the block, $(c,8)$, is black. It can be used for lines in rows up to $10$.
+  \item Suppose that a line on the model lies entirely in the block and contains $(c,9)$, that two more of its cells are black stones in columns that have passed the block and are not mixed, and that only one cell $(c_1,t)$ is missing. Moved up by $e-2$ rows, the line still lies entirely in the block on the real board, and only $(c_1,t+e-2)$ is missing.
+  \item Once column~$c$ has left the block, the last but one row of the block and the first row above the block are black. They can be used for lines in rows $8$ and above; on the model they are $(c,9)$ and $(c,11)$.
+\end{enumerate}
+\leanref{C4W7.Block.bl_real, C4W7.Block.bx_real, C4W7.Block.bu_real}
+\end{lemma}
+
+The proof is in Appendix~\ref{app:entry}. A threat obtained from (ii) lies somewhere inside the block, in a row that is not determined. It is used only to show that White cannot leave the block, and it removes no cells from $P$.
+
+A tempo move is also possible in a column in the block with $n_c=7$, on top of Black's own stone, and the discussion is parallel. Only one certificate uses it, the one for a centre with one empty cell and White in column~$1$, and it does so $18$ times. The rules and proofs are also in Appendix~\ref{app:entry}.
+
+\subsection{A threat in the first row above the block}
+\label{sec:toprow}
+
+Leaves are decided as in \cref{thm:wait,thm:wait2}, with $P$, $N$ and $U_f$ taken on the model. Since $H=14+2k$, the top row is known, and we use the rules for a single height explained in the proof of \cref{prop:fixed}. In one situation an additional line has to be checked.
+
+If the threat is in an even column, the anchor $m$ is an open even column, and the cell $(m,t-1)$ below the threat $(m,t)$ may lie on top of White's own stone; it is a new potential exceptional cell. If $t=11$, so that the threat is in the first row above the block, this cell is in the last row of the block, and \cref{lem:blockcov} does not apply to it. The proof of \cref{prop:fold} then misses lines that lie entirely in the block and contain $(m,10+2k)$ on the real board. Their lowest row is at least $7+2k$. If it is higher than that, the line can be moved down by $2k$ rows and is covered by the model. What remains are the diagonals whose lowest row is exactly $7+2k$.
+
+\begin{proposition}[Additional check]
+\label{prop:toprow}
+Let a leaf be decided by \cref{thm:wait2} with the threat at $(m,11)$. Put
+\[
+  P'=P\cup\{(c,7): c\ne m,\ n_c=7,\ (c,7)\text{ is black, and column }c\text{ is flipped}\}.
+\]
+Suppose that, in addition to the conditions of \cref{thm:wait2}, the model has no diagonal with lowest row~$7$ that is contained in $P'$ and contains $(m,10)$, and that this remains so after every step in the tempo table. Then the conclusion of \cref{thm:wait2} holds for every $k$.
+\lean{C4W7.Block.UpOK}
+\end{proposition}
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}[scale=0.36]
+\fill[softbg!55!gridgray!45] (0,6) rectangle (7,10);\draw[c4cell] (0,0) grid (7,14);\draw[c4frame] (0,0) rectangle (7,14);\node[c4lab,font=\tiny] at (0.5,-0.45) {1};\node[c4lab,font=\tiny] at (1.5,-0.45) {2};\node[c4lab,font=\tiny] at (2.5,-0.45) {3};\node[c4lab,font=\tiny] at (3.5,-0.45) {4};\node[c4lab,font=\tiny] at (4.5,-0.45) {5};\node[c4lab,font=\tiny] at (5.5,-0.45) {6};\node[c4lab,font=\tiny] at (6.5,-0.45) {7};\draw[black!70,line width=0.7pt] (0,6) -- (7,6) (0,10) -- (7,10);\node[c4lab,font=\tiny,anchor=east] at (-0.12,0.5) {1};\node[c4lab,font=\tiny,anchor=east] at (-0.12,5.5) {6};\node[c4lab,font=\tiny,anchor=east] at (-0.12,6.5) {7};\node[c4lab,font=\tiny,anchor=east] at (-0.12,9.5) {10};\node[c4lab,font=\tiny,anchor=east] at (-0.12,10.5) {11};\node[c4lab,font=\tiny,anchor=east] at (-0.12,13.5) {14};\stW{1}{1}\stW{3}{1}\stB{3}{2}\stB{4}{1}\stW{4}{2}\stB{4}{3}\stW{4}{4}\stB{4}{5}\stW{4}{6}\stB{4}{7}\stW{4}{8}\stB{4}{9}\stW{4}{10}\stB{4}{11}\stW{4}{12}\stB{4}{13}\stW{4}{14}\stB{5}{1}\stW{5}{2}\stB{5}{3}\stW{5}{4}\stB{5}{5}\stW{5}{6}\stB{5}{7}\stW{5}{8}\stB{5}{9}\stW{5}{10}\stB{5}{11}\stW{5}{12}\stB{5}{13}\stW{5}{14}\stW{6}{1}\stB{6}{2}\stW{6}{3}\stB{6}{4}\stW{6}{5}\stB{6}{6}\stW{6}{7}\stB{6}{8}\stW{6}{9}\stB{6}{10}\stB{6}{11}\stB{6}{12}\thr{7}{11}\pw{7}{10}\pw{7}{9}\lossline{4}{7}{7}{10}
+\end{tikzpicture}\hspace{20mm}
+\begin{tikzpicture}[scale=0.36]
+\fill[softbg!55!gridgray!45] (0,6) rectangle (7,12);\draw[c4cell] (0,0) grid (7,16);\draw[c4frame] (0,0) rectangle (7,16);\node[c4lab,font=\tiny] at (0.5,-0.45) {1};\node[c4lab,font=\tiny] at (1.5,-0.45) {2};\node[c4lab,font=\tiny] at (2.5,-0.45) {3};\node[c4lab,font=\tiny] at (3.5,-0.45) {4};\node[c4lab,font=\tiny] at (4.5,-0.45) {5};\node[c4lab,font=\tiny] at (5.5,-0.45) {6};\node[c4lab,font=\tiny] at (6.5,-0.45) {7};\draw[black!70,line width=0.7pt] (0,6) -- (7,6) (0,12) -- (7,12);\node[c4lab,font=\tiny,anchor=east] at (-0.12,0.5) {1};\node[c4lab,font=\tiny,anchor=east] at (-0.12,5.5) {6};\node[c4lab,font=\tiny,anchor=east] at (-0.12,6.5) {7};\node[c4lab,font=\tiny,anchor=east] at (-0.12,11.5) {12};\node[c4lab,font=\tiny,anchor=east] at (-0.12,12.5) {13};\node[c4lab,font=\tiny,anchor=east] at (-0.12,15.5) {16};\stW{1}{1}\stW{3}{1}\stB{3}{2}\stB{4}{1}\stW{4}{2}\stB{4}{3}\stW{4}{4}\stB{4}{5}\stW{4}{6}\stB{4}{7}\stW{4}{8}\stB{4}{9}\stW{4}{10}\stB{4}{11}\stW{4}{12}\stB{4}{13}\stW{4}{14}\stB{4}{15}\stW{4}{16}\stB{5}{1}\stW{5}{2}\stB{5}{3}\stW{5}{4}\stB{5}{5}\stW{5}{6}\stB{5}{7}\stW{5}{8}\stB{5}{9}\stW{5}{10}\stB{5}{11}\stW{5}{12}\stB{5}{13}\stW{5}{14}\stB{5}{15}\stW{5}{16}\stW{6}{1}\stB{6}{2}\stW{6}{3}\stB{6}{4}\stW{6}{5}\stB{6}{6}\stW{6}{7}\stB{6}{8}\stW{6}{9}\stB{6}{10}\stW{6}{11}\stB{6}{12}\stB{6}{13}\stB{6}{14}\thr{7}{13}\pw{7}{12}\pw{7}{11}\lossline{4}{9}{7}{12}
+\end{tikzpicture}
+\caption{A threat in the first row above the block. Left: the model. Right: the real board with $k=1$, $H=16$. In column~$7$ White plays the two cells below the threat (dashed circles), and the upper one lies on top of White's own stone. The red dotted diagonal is the one that has to be checked in addition. Here its cell in the centre is black, so White cannot complete it. The stones are those of \cref{fig:model}.}
+\label{fig:toprow}
+\end{figure}
+
+The additional cells in $P'$ have a simple origin. In a column that enters the block with a black stone and is flipped inside it, the order of colours may have changed once within the block. On the real board the fourth row from the top of the block may then belong to White, although row~$7$ of the model shows a black stone. The proof is in Appendix~\ref{app:toprow}.
+
+\subsection{Soundness and results}
+\label{sec:stageone}
+
+\begin{theorem}[Soundness of certificates with a block]
+\label{thm:blocksound}
+Suppose that a graph with a block passes the checks above. Then for every $k\ge0$, on the board of height $H=14+2k$, Black wins from every position that matches a node of the graph, has White to move and contains no white four.
+\lean{C4W7.Check78Sound.check78All_sound}
+\end{theorem}
+
+\begin{proof}
+Fix $k$. We use induction on the number of empty cells of the real board, for all nodes at once. If Black already has a four there is nothing to prove. Leaves are covered by \cref{prop:double,thm:wait,thm:wait2,prop:toprow}, where $P$ and $N$ are taken on the model and carried over to the real board by \cref{prop:fold} and \cref{lem:blackline}.
+
+Let the node not be a leaf, and let White play in column~$c$. By \cref{prop:fold} and the checks at the node, this move does not make a four.
+\begin{enumerate}[label=(\arabic*),nosep]
+  \item If the move is of kind (a), (b) or (c), the graph stores Black's answer. For a tempo move into the block Black picks one of the three successors according to the real board. The position after the answer matches the successor and has two empty cells fewer, so the induction hypothesis applies.
+  \item Otherwise Black can answer on top. Either this makes four, if White has played just below a threat, or the position still matches the same node with two empty cells fewer, and the induction hypothesis applies.\qedhere
+\end{enumerate}
+\end{proof}
+
+The induction runs over a single quantity, the number of empty cells of the real board, so the order of the nodes in the graph plays no role. In Lean the theorem is stated for a general model height $T$ and a general position of the block; the certificates all have $T=14$ and the block in rows $7$ to $10$.
+
+\begin{theorem}[Centre full or with one empty cell]
+\label{thm:oneleft}
+Let $H\ge14$ be even.
+\begin{enumerate}[label=(\roman*),nosep]
+  \item Black wins from $\play(T_{H-1},w,\W)$ for $w\in\{1,2,3\}$.\hfill\leanref{C4W7.Stage123Top.OneLeft.won}
+  \item Black wins from $T_H$.\hfill\leanref{C4W7.Stage123Certs.won_full_ge14}
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+There is one certificate for each of the four positions, with $73{,}079$, $78{,}964$ and $33{,}794$ nodes for $w=1,2,3$ and $24{,}854$ nodes for the full centre. On the model the centre has $13$ or $14$ stones and alternates in colour in the block; it stands for a centre with $13+2k$ or $14+2k$ stones on the real board. Apply \cref{thm:blocksound}.
+\end{proof}
+
+These four certificates have $210{,}691$ positions together. This is far fewer than the $2{,}823{,}564$ in the four corresponding certificates for $H=12$, and yet they cover all higher boards.
+
+\section{Centre pairs: induction on the remainder of the centre}
+\label{sec:pair}
+
+What is left are the positions $\play(T_n,w,\W)$ with $n$ odd and $11\le n\le H-3$. The centre has at least three empty cells, and White can return to it at any time. If ``White plays in the centre, Black answers on top'' were recorded in the graph as an ordinary move, every two additional rows in the centre would give a new position, and the graph would not be finite.
+
+The way out is to look at the two stones differently. The colours in the centre continue the same pattern, so the two new rows can be absorbed into the block. The new position then belongs to the same family, and only the remainder $H-n$ of the centre has dropped by $2$. This gives an induction. It starts from a centre with one empty cell, which is settled by certificates of the kind used in \cref{thm:oneleft}. We first treat $n\ge13$ and then $n=11$.
+
+\subsection{A model with open top}
+\label{sec:opentop}
+
+When the centre has three or more empty cells, we do not know how far the ceiling is above its top, so the model no longer fixes the top row. We take a model with $18$ rows. The block is again rows $7$ to $10$, on the real board it is again rows $7$ to $10+2k$, and $H$ may be any even number with $H\ge16+2k$. Recorded heights are at most $14$, with one exception: when White plays in row $14$ of a column, Black may add one more stone. A column whose recorded height reaches $14$ is closed automatically. Matching is defined as in \cref{def:blockpattern}, except that there is no fixed ceiling above the recorded part.
+
+\begin{proposition}
+\label{prop:opentop}
+\cref{prop:fold} and \cref{lem:blackline} also hold for the model with open top.
+\leanref{C4W7.Block.cov_top}
+\end{proposition}
+
+\begin{proof}
+Neither proof uses the top row, so we only need to see that $18$ rows are enough. An exceptional stone lies either in the recorded part or directly above it, on a recorded white stone. A column of recorded height $15$ has a black stone at its top. Hence, carried back to the model, exceptional stones lie in row $15$ or below, and lines through them in row $18$ or below. Threats are required to lie in row $16$ of the model or below, and $H\ge16+2k$ ensures that their images are on the board.
+\end{proof}
+
+Since the top row is not known, leaves use the rules of \cref{sec:above} for all heights. In a used-up column White has the even rows above the recorded part: the last cell is in row $H$ and holds a white stone.
+
+\subsection{Pairs and lowering by two rows}
+\label{sec:lower}
+
+Let $S$ be a pattern on the model with open top whose centre is open, has $n_4=13$ and alternates in colour from the bottom. On the real board the centre has $13+2k$ stones. White plays in the centre and Black answers on top, so it now has $15+2k=13+2(k+1)$. We now let the block of the real board consist of rows $7$ to $12+2k$, which amounts to replacing $k$ by $k+1$. In the new description the centre still has $n_4=13$. No stone has moved in the other columns; only their description changes.
+
+\begin{definition}[Lowering by two rows]
+\label{def:lower}
+The \emph{lowering} $S^{\downarrow}$ of $S$ is defined column by column for $c\ne4$:
+\begin{enumerate}[label=(\roman*)]
+  \item if $n_c\le7$, the column stays as it is;
+  \item if $n_c\ge12$, the two stones in rows $11$ and $12$ of the model must continue the pattern of the block (if $(c,7)$ is black we also require $n_c\ge13$ and $(c,13)$ black); these two rows are removed, the stones above them move down by two rows, and $n_c$ drops by $2$;
+  \item if in (ii) nothing remains above the block of the stone with which White left it, that is, if $(c,7)$ is white and $n_c=12$, or $(c,7)$ is black and $n_c=13$, then the column is recorded as being in the block, with recorded height $6$ or $7$ respectively.
+\end{enumerate}
+The centre stays as it is. After the removal of two rows a used-up column is filled up to recorded height $14$ again, following the pattern above its recorded part. If some column does not meet the requirements, $S^{\downarrow}$ is undefined.
+\lean{C4W7.Block.LowS}
+\end{definition}
+
+\begin{figure}[!htbp]
+\centering
+\begin{subfigure}[b]{0.3\textwidth}\centering
+\begin{tikzpicture}[scale=0.31]
+\fill[softbg!55!gridgray!45] (0,6) rectangle (7,10);\draw[c4cell] (0,0) grid (7,16);\draw[c4frame] (0,0) rectangle (7,16);\node[c4lab,font=\tiny] at (0.5,-0.45) {1};\node[c4lab,font=\tiny] at (1.5,-0.45) {2};\node[c4lab,font=\tiny] at (2.5,-0.45) {3};\node[c4lab,font=\tiny] at (3.5,-0.45) {4};\node[c4lab,font=\tiny] at (4.5,-0.45) {5};\node[c4lab,font=\tiny] at (5.5,-0.45) {6};\node[c4lab,font=\tiny] at (6.5,-0.45) {7};\draw[black!70,line width=0.7pt] (0,6) -- (7,6) (0,10) -- (7,10);\node[c4lab,font=\tiny,anchor=east] at (-0.12,0.5) {1};\node[c4lab,font=\tiny,anchor=east] at (-0.12,5.5) {6};\node[c4lab,font=\tiny,anchor=east] at (-0.12,6.5) {7};\node[c4lab,font=\tiny,anchor=east] at (-0.12,9.5) {10};\node[c4lab,font=\tiny,anchor=east] at (-0.12,10.5) {11};\node[c4lab,font=\tiny,anchor=east] at (-0.12,15.5) {16};\stB{1}{1}\stW{2}{1}\stW{2}{2}\stW{3}{1}\stB{3}{2}\stW{3}{3}\stB{3}{4}\stB{4}{1}\stW{4}{2}\stB{4}{3}\stW{4}{4}\stB{4}{5}\stW{4}{6}\stB{4}{7}\stW{4}{8}\stB{4}{9}\stW{4}{10}\stB{4}{11}\stW{4}{12}\stB{4}{13}\stB{6}{1}\stB{6}{2}\stW{6}{3}\stB{6}{4}\stW{6}{5}\stB{6}{6}\stW{6}{7}\stB{6}{8}\stW{6}{9}\stB{6}{10}\stW{6}{11}\stB{6}{12}\stB{6}{13}\stW{7}{1}\stW{7}{2}\stW{7}{3}\stB{7}{4}
+\end{tikzpicture}
+\caption{before the pair, $k=0$}
+\end{subfigure}\hfill
+\begin{subfigure}[b]{0.3\textwidth}\centering
+\begin{tikzpicture}[scale=0.31]
+\fill[softbg!55!gridgray!45] (0,6) rectangle (7,12);\draw[c4cell] (0,0) grid (7,16);\draw[c4frame] (0,0) rectangle (7,16);\node[c4lab,font=\tiny] at (0.5,-0.45) {1};\node[c4lab,font=\tiny] at (1.5,-0.45) {2};\node[c4lab,font=\tiny] at (2.5,-0.45) {3};\node[c4lab,font=\tiny] at (3.5,-0.45) {4};\node[c4lab,font=\tiny] at (4.5,-0.45) {5};\node[c4lab,font=\tiny] at (5.5,-0.45) {6};\node[c4lab,font=\tiny] at (6.5,-0.45) {7};\draw[black!70,line width=0.7pt] (0,6) -- (7,6) (0,12) -- (7,12);\node[c4lab,font=\tiny,anchor=east] at (-0.12,0.5) {1};\node[c4lab,font=\tiny,anchor=east] at (-0.12,5.5) {6};\node[c4lab,font=\tiny,anchor=east] at (-0.12,6.5) {7};\node[c4lab,font=\tiny,anchor=east] at (-0.12,11.5) {12};\node[c4lab,font=\tiny,anchor=east] at (-0.12,12.5) {13};\node[c4lab,font=\tiny,anchor=east] at (-0.12,15.5) {16};\stB{1}{1}\stW{2}{1}\stW{2}{2}\stW{3}{1}\stB{3}{2}\stW{3}{3}\stB{3}{4}\stB{4}{1}\stW{4}{2}\stB{4}{3}\stW{4}{4}\stB{4}{5}\stW{4}{6}\stB{4}{7}\stW{4}{8}\stB{4}{9}\stW{4}{10}\stB{4}{11}\stW{4}{12}\stB{4}{13}\stW{4}{14}\stB{4}{15}\stB{6}{1}\stB{6}{2}\stW{6}{3}\stB{6}{4}\stW{6}{5}\stB{6}{6}\stW{6}{7}\stB{6}{8}\stW{6}{9}\stB{6}{10}\stW{6}{11}\stB{6}{12}\stB{6}{13}\stW{7}{1}\stW{7}{2}\stW{7}{3}\stB{7}{4}\cellmark{4}{14}\cellmark{4}{15}
+\end{tikzpicture}
+\caption{after the pair, $k=1$}
+\end{subfigure}\hfill
+\begin{subfigure}[b]{0.3\textwidth}\centering
+\begin{tikzpicture}[scale=0.31]
+\fill[softbg!55!gridgray!45] (0,6) rectangle (7,10);\draw[c4cell] (0,0) grid (7,16);\draw[c4frame] (0,0) rectangle (7,16);\node[c4lab,font=\tiny] at (0.5,-0.45) {1};\node[c4lab,font=\tiny] at (1.5,-0.45) {2};\node[c4lab,font=\tiny] at (2.5,-0.45) {3};\node[c4lab,font=\tiny] at (3.5,-0.45) {4};\node[c4lab,font=\tiny] at (4.5,-0.45) {5};\node[c4lab,font=\tiny] at (5.5,-0.45) {6};\node[c4lab,font=\tiny] at (6.5,-0.45) {7};\draw[black!70,line width=0.7pt] (0,6) -- (7,6) (0,10) -- (7,10);\node[c4lab,font=\tiny,anchor=east] at (-0.12,0.5) {1};\node[c4lab,font=\tiny,anchor=east] at (-0.12,5.5) {6};\node[c4lab,font=\tiny,anchor=east] at (-0.12,6.5) {7};\node[c4lab,font=\tiny,anchor=east] at (-0.12,9.5) {10};\node[c4lab,font=\tiny,anchor=east] at (-0.12,10.5) {11};\node[c4lab,font=\tiny,anchor=east] at (-0.12,15.5) {16};\stB{1}{1}\stW{2}{1}\stW{2}{2}\stW{3}{1}\stB{3}{2}\stW{3}{3}\stB{3}{4}\stB{4}{1}\stW{4}{2}\stB{4}{3}\stW{4}{4}\stB{4}{5}\stW{4}{6}\stB{4}{7}\stW{4}{8}\stB{4}{9}\stW{4}{10}\stB{4}{11}\stW{4}{12}\stB{4}{13}\stB{6}{1}\stB{6}{2}\stW{6}{3}\stB{6}{4}\stW{6}{5}\stB{6}{6}\stW{6}{7}\stB{6}{8}\stW{6}{9}\stB{6}{10}\stB{6}{11}\stW{7}{1}\stW{7}{2}\stW{7}{3}\stB{7}{4}
+\end{tikzpicture}
+\caption{$S^{\downarrow}$}
+\end{subfigure}
+\caption{A centre pair, $H=16$. The moves are $\mv{4}^{13}\,\mv{367}\,\mv{6}^{4}\,\mv{32633}\,\mv{6}^{6}\,\mv{762177}$; then White plays in column~$4$ and Black answers on top (gold frames). (a) Before the pair, with $k=0$, the block is rows $7$ to $10$. (b) After the pair, with $k=1$, the block is rows $7$ to $12$, and no stone in the other columns has moved. (c) Position (b) written on the model gives $S^{\downarrow}$: column~$6$ is two rows lower than in (a), and the rest is unchanged.}
+\label{fig:pair}
+\end{figure}
+
+\begin{lemma}[Pair]
+\label{lem:pair}
+Let a position on a real board of height $H$ match $S$ with parameter $k$, let $S^{\downarrow}$ be defined, and let White play in the centre and Black answer on top. Then the resulting position matches $S^{\downarrow}$ with parameter $k+1$:
+\begin{enumerate}[label=(\alph*),nosep]
+  \item in the sense of the model with open top if $H\ge16+2(k+1)$;
+  \item in the sense of the model with $14$ rows of \cref{sec:block} if $H=16+2k=14+2(k+1)$.
+\end{enumerate}
+\leanref{C4W7.Block.LowS.matches}
+\end{lemma}
+
+The proof goes through the columns one by one and is in Appendix~\ref{app:lower}. In case (b) exactly one cell of the centre is left. There is no gap between the two cases: if $H\ge16+2k$ is even, then (b) or (a) applies.
+
+\subsection{Thirteen or more stones in the centre}
+\label{sec:mid}
+
+The certificates for $n\ge13$ are graphs with a block and open top. Nodes and answers are as in \cref{sec:blocknodes}, with one more kind of answer:
+\begin{itemize}[nosep]
+  \item White plays in the centre, where $n_4=13$ and the column is open, and Black answers on top. In this case $S^{\downarrow}$ must be defined, and
+  \begin{enumerate}[label=(\alph*),nosep]
+    \item $S^{\downarrow}$ must be a node of the same graph;
+    \item $S^{\downarrow}$ must also be a node of an already verified graph on the model with $14$ rows.
+  \end{enumerate}
+\end{itemize}
+In both look-ups mirror images are allowed, and the node that is found may have more closed columns than $S^{\downarrow}$. A closed column may contain additional pairs ``white, black'', and an open column is the special case without such pairs, so a pattern with more closed columns covers more positions.
+
+\begin{theorem}[Soundness of certificates with pairs]
+\label{thm:pairsound}
+Suppose that a graph with open top passes the checks above and that the graphs on the $14$-row model to which it refers pass the checks of \cref{sec:block}. Then for every $k\ge0$ and every even $H\ge16+2k$, on the board of height $H$, Black wins from every position that matches a node of the graph with parameter $k$, has White to move and contains no white four.
+\lean{C4W7.Check1213Sound.check12All_sound}
+\end{theorem}
+
+\begin{proof}
+We use induction on the number of empty cells of the real board, for all $k$, all $H$ and all nodes at once. Apart from centre pairs the argument is that of \cref{thm:blocksound}. Let White play in the centre and Black answer on top. By \cref{lem:pair} the new position matches $S^{\downarrow}$ with parameter $k+1$. If $H=16+2k$, Black wins by (b) and \cref{thm:blocksound}. Otherwise $H\ge16+2(k+1)$, and by (a) $S^{\downarrow}$ is a node of the graph; two empty cells are gone, and the induction hypothesis applies.
+\end{proof}
+
+It is possible that $S^{\downarrow}$ is $S$ itself, for instance when all columns other than the centre have at most $7$ stones. The induction still works, because it is the number of empty cells on the real board that decreases, not the number of the node.
+
+\begin{theorem}
+\label{thm:mid}
+Let $H\ge16$ be even, $n$ odd with $13\le n\le H-3$, and $w\in\{1,2,3\}$. Then Black wins from $\play(T_n,w,\W)$.
+\lean{C4W7.Stage123Top.Mid13.won}
+\end{theorem}
+
+\begin{proof}
+Put $k=(n-13)/2$. Then $H\ge16+2k$, and $T_n$ matches, with parameter $k$, the pattern with $n_4=13$ and nothing elsewhere. There is one certificate for each $w$; apply \cref{thm:pairsound}.
+\end{proof}
+
+In the three certificates centre pairs are used $716$, $1{,}065$ and $523$ times for $w=1,2,3$. Some of the positions with one empty cell in the centre to which they refer are not contained in the three certificates of \cref{thm:oneleft}. For these there are additional certificates, whose content is a list of such positions. We call them \emph{auxiliary tables}.
+
+\subsection{Eleven stones in the centre}
+\label{sec:eleven}
+
+For $n=11$ the centre is only one row higher than the block and does not fit into a model with $n_4=13$. But its height is fixed, so we can go back to explicit recording as in \cref{sec:above}, with $K=12$ and exactly $11$ stones in the centre. There is one more kind of answer: White plays the $12$th stone in the centre and Black answers with the $13$th. From then on the centre has $13$ stones, and we switch to patterns with a block, with $k=0$ and rows $7$ to $10$ of the real board as the block.
+
+\begin{definition}[Rewriting as a pattern with a block]
+\label{def:rewrite}
+Let $S$ be an explicit pattern whose centre is open with $n_4=11$. After the pair the centre has $n_4=13$, and the other columns are rewritten as follows:
+\begin{enumerate}[label=(\roman*)]
+  \item columns with $n_c\le6$ stay as they are;
+  \item a column with $7\le n_c\le11$ that alternates in colour from row~$7$ on, and in which White has not left the block, is recorded as being in the block, with recorded height $7$ if $(c,7)$ is black and $6$ if it is white;
+  \item a column whose rows $7$ to $9$ are ``white, black, black'' and which alternates afterwards contains a tempo stone in the third row of the block; it is recorded as mixed, with recorded height $7$ if White has not left the block;
+  \item columns that have left the block and alternate in colour in its four rows, and used-up columns, are kept as they are; the recorded height of a used-up column is filled up to $14$.
+\end{enumerate}
+Other columns cannot be rewritten, and then the pair may not be used.
+\lean{C4W7.Block.LowS13}
+\end{definition}
+
+Rewriting only discards information, such as how far a column has climbed in the block, so the position matches the rewritten pattern.
+
+\begin{theorem}
+\label{thm:elevensound}
+Suppose that such a graph passes the checks and that every pattern obtained by rewriting after a pair is a node both of a verified graph with open top and of a verified graph on the $14$-row model. Then for every even $H\ge14$ Black wins from every position that matches a node of the graph, has White to move and contains no white four.
+\lean{C4W7.Check1213Sound.check13All_sound}
+\end{theorem}
+
+\begin{proof}
+Apart from centre pairs the argument is that of \cref{thm:sound} with $K=12$ and $H\ge14$. After a pair the centre has $13$ stones. If $H=14$, it has one empty cell left, and \cref{thm:blocksound} applies; if $H\ge16$, we use \cref{thm:pairsound} with $k=0$.
+\end{proof}
+
+\begin{theorem}
+\label{thm:eleven}
+Let $H\ge14$ be even and $w\in\{1,2,3\}$. Then Black wins from $\play(T_{11},w,\W)$.
+\lean{C4W7.Stage123Top.Mid11.won}
+\end{theorem}
+
+\begin{proof}
+There is one certificate for each $w$; apply \cref{thm:elevensound}.
+\end{proof}
+
+\subsection{Three stages}
+\label{sec:stages}
+
+The certificates of \cref{sec:block,sec:pair} fall into three stages, each of which refers only to earlier ones (\cref{fig:stages}).
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw=primary!70,rounded corners=2pt,fill=softbg,inner sep=4pt,align=center,font=\footnotesize,minimum width=43mm},
+  aux/.style={box,draw=black!40,fill=black!3},
+  arr/.style={-{Stealth[length=2mm]},draw=black!60}]
+\node[font=\footnotesize\bfseries,text=primary] at (0,1.12) {Stage 1 ($14$-row model)};
+\node[font=\footnotesize\bfseries,text=primary] at (5.6,1.12) {Stage 2 (open top)};
+\node[font=\footnotesize\bfseries,text=primary] at (11.0,1.12) {Stage 3 (explicit)};
+\node[box] (F) at (0,-2.62) {full centre: $1$};
+\node[box] (O) at (0,0) {$n=H-1$: $3$};
+\node[aux] (X) at (0,-1.4) {aux.\ tables, one\\cell left: $5$};
+\node[box] (M) at (5.6,0) {$13\le n\le H-3$: $3$\\induction on the remainder};
+\node[aux] (Y) at (5.6,-1.4) {aux.\ tables, $n_4=13$: $3$\\same induction};
+\node[box,minimum width=36mm] (E) at (11.0,-0.7) {$n=11$: $3$};
+\draw[arr] (O.east)--(M.west); \draw[arr] (X.east)--(M.south west); \draw[arr] (O.south east)--(Y.north west); \draw[arr] (X.east)--(Y.west);
+\draw[arr] (M.east)--(E.west); \draw[arr] (Y.east)--(E.south west);
+\draw[arr] (X.south) -- ++(0,-0.27) -| (E.south);
+\draw[arr] (O.north) -- ++(0,0.42) -| (E.north);
+\end{tikzpicture}
+\caption{Dependencies between the three stages. An arrow means that nodes of the source are referred to by the target; the second stage also uses induction on itself. An auxiliary table is a list of positions made for a later stage.}
+\label{fig:stages}
+\end{figure}
+
+\begin{table}[!htbp]
+\centering
+\caption{The $18$ certificates of the three stages. The last column counts the nodes that later stages can refer to: in the first stage those with one empty cell in the centre, in the second those with $n_4=13$.}
+\label{tab:stages}
+\footnotesize
+\begin{tabularx}{\linewidth}{@{}l Y r r@{}}
+\toprule
+Stage & Content & Nodes & Usable later \\
+\midrule
+1 & $n=H-1$, $w=1$, even $H\ge14$ & $73{,}079$ & $7{,}109$ \\
+ & $n=H-1$, $w=2$, even $H\ge14$ & $78{,}964$ & $7{,}593$ \\
+ & $n=H-1$, $w=3$, even $H\ge14$ & $33{,}794$ & $4{,}528$ \\
+ & full centre, even $H\ge14$ & $24{,}854$ & \\
+ & auxiliary table for $n=11$, $w=1$, $4$ positions & $175$ & $31$ \\
+ & auxiliary table for $n=11$, $w=2$, $151$ positions & $13{,}101$ & $1{,}222$ \\
+ & auxiliary table for $n\ge13$, $w=1$, $172$ positions & $20{,}676$ & $2{,}832$ \\
+ & auxiliary table for $n\ge13$, $w=2$, $70$ positions & $5{,}786$ & $1{,}055$ \\
+ & auxiliary table for $n\ge13$, $w=3$, $217$ positions & $20{,}424$ & $2{,}873$ \\
+\midrule
+2 & odd $13\le n\le H-3$, $w=1$, even $H\ge16$ & $55{,}292$ & $3{,}852$ \\
+ & odd $13\le n\le H-3$, $w=2$, even $H\ge16$ & $94{,}108$ & $5{,}404$ \\
+ & odd $13\le n\le H-3$, $w=3$, even $H\ge16$ & $30{,}997$ & $2{,}881$ \\
+ & auxiliary table for $n=11$, $w=1$, $40$ positions & $3{,}740$ & $323$ \\
+ & auxiliary table for $n=11$, $w=2$, $97$ positions & $17{,}561$ & $1{,}079$ \\
+ & auxiliary table for $n=11$, $w=3$, $56$ positions & $3{,}199$ & $501$ \\
+\midrule
+3 & $n=11$, $w=1$, even $H\ge14$ & $53{,}734$ & \\
+ & $n=11$, $w=2$, even $H\ge14$ & $91{,}933$ & \\
+ & $n=11$, $w=3$, even $H\ge14$ & $31{,}675$ & \\
+\midrule
+Total & & $653{,}092$ & $41{,}283$ \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{corollary}
+\label{cor:ge14}
+Let $H\ge14$ be even. Black wins from $\play(T_n,w,\W)$ for every odd $n$ with $11\le n<H$ and every $w\in\{1,2,3\}$, and he wins from $T_H$.
+\leanref{C4W7.Stage123Certs.won_side_ge11, won_full_ge14}
+\end{corollary}
+
+\begin{proof}
+Use \cref{thm:eleven} for $n=11$, \cref{thm:mid} for $13\le n\le H-3$, and \cref{thm:oneleft} for $n=H-1$ and for the full centre.
+\end{proof}
+
+\section{Assembling the main theorem}
+\label{sec:assembly}
+
+\begin{proof}[Proof of \cref{thm:main}]
+Let $H=2m\ge6$. By \cref{prop:tower} it is enough to show that Black wins from $\play(T_n,w,\W)$ for every odd $n<H$ and $w\in\{1,2,3\}$, and from $T_H$. We go through the heights (\cref{tab:cover}):
+\begin{itemize}
+  \item $H=6$: $n=1,3,5$ and the full centre are in \cref{prop:fixed}.
+  \item $H=8$: $n=1,3$ are in \cref{prop:low}; $n=5,7$ and the full centre are in \cref{prop:fixed}.
+  \item $H=10$: $n=1,3,5$ are in \cref{prop:low}; $n=7,9$ and the full centre are in \cref{prop:fixed}.
+  \item $H=12$: $n\le9$ is in \cref{prop:low}; $n=11$ and the full centre are in \cref{prop:fixed}.
+  \item $H\ge14$: $n\le9$ is in \cref{prop:low}; $n\ge11$ and the full centre are in \cref{cor:ge14}.\qedhere
+\end{itemize}
+\end{proof}
+
+In Lean the heights $6$ and $8$ are proved first and separately; these are the two theorems of \cref{cor:small}. \code{C4W7.Main.even_ge10} treats $H\ge10$, and \code{connect4_seven_even_win} puts the two parts together. This file refers to $20$ explicit certificates and to \code{BaseHeights} and \code{Stage123Certs}; it contains no certificate data itself.
+
+Taken together, what Black has to do in a game is quite limited. He first follows in the centre. Once White leaves it, he consults the corresponding certificate. For each move he only needs to know the stones below and above the block, the state of each column and White's last move. When he reaches a leaf, he waits, using the tempo table. When White returns to the centre, Black answers on top and continues at the lowered node. However high the board is, he uses the same $61$ tables.
+
+\section{Formalization}
+\label{sec:formal}
+
+\subsection{Organization}
+\label{sec:dev}
+
+The Lean development uses the toolchain \code{leanprover/lean4:v4.34.0-rc2} and no external packages. \cref{tab:layers} lists the handwritten and assembly modules by layer. There are $59$ handwritten modules with about $26{,}900$ lines, and two assembly files, \code{Stage123Certs} and \code{Main}.
+
+\begin{table}[!htbp]
+\centering
+\caption{Layers of the handwritten and assembly modules. The prefix \code{C4W7} is omitted.}
+\label{tab:layers}
+\footnotesize
+\begin{tabularx}{\linewidth}{@{}L{2.7cm} L{4.0cm} r Y@{}}
+\toprule
+\textbf{Layer} & \textbf{Modules} & \textbf{Lines} & \textbf{Content} \\
+\midrule
+rules and reduction & \code{Game} & $673$ & \cref{sec:rules,sec:tower}: board, fours, winning, mirror symmetry, reduction to the centre \\
+shift-down & \code{ShiftRule} & $174$ & \cref{sec:shift} \\
+storage & \code{PackTree} & $785$ & storage of certificates in the kernel, bitwise line tests \\
+checkers & \code{Check5Core}, \code{Check78Core}, \code{Check1213Core} & $3{,}052$ & functions that the kernel can evaluate \\
+explicit certificates & \code{Check5Sound}, \code{Check5Bridge} & $6{,}660$ & \cref{thm:sound} and its link to the positions around the centre \\
+blocks & \code{Block/} ($47$ files), \code{Check78Sound}, \code{Check1213Sound} & $15{,}225$ & \cref{thm:blocksound,thm:pairsound,thm:elevensound} \\
+assembly & \code{BaseHeights}, \code{Stage123Top}, \code{Stage123Certs}, \code{Main} & $600$ & \cref{prop:low,prop:fixed}, \cref{cor:ge14}, \cref{thm:main} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{How certificates enter the kernel}
+\label{sec:kernel}
+
+A certificate is originally a binary file. An export program turns it into Lean modules, in which the data of the nodes are large natural number literals stored at the leaves of a binary tree, $16$ nodes to a leaf (Appendix~\ref{app:encoding}). The checkers \code{check5All}, \code{check78All}, \code{check12All} and \code{check13All} are ordinary Lean functions. They read these literals, perform the checks of \cref{sec:above,sec:block,sec:pair} node by node, and return true or false.
+
+The check of a large certificate is split into many parts. Each part corresponds to a subtree and is a lemma of the form \code{checkSubtree ... = true}, proved by \code{decide +kernel}: the kernel evaluates the left-hand side and obtains \code{true}. The parts are in different files and can be compiled in parallel; a last file combines them into \code{cert_ok}, which says that the whole certificate passes. Together with the soundness theorem of the checker, \code{cert_ok} gives a win on the real board.
+
+The checkers are written with kernel evaluation in mind. The board is a bitmap with $19$ bits per column, and the four cells of a line are $1$, $18$, $19$ or $20$ bits apart, so a few shifts and bitwise conjunctions tell whether a line is present. The certificate names Black's threats; the checker verifies them and does not search. In this way the kernel needs only a small number of steps per node.
+
+Neither the search programs nor the export program need to be trusted. A wrong answer, a missing move, malformed data or an error in the export makes the checker return \code{false}, and the lemma cannot be proved. The root node is also compared, cell by cell, with the position that the theorem needs.
+
+\subsection{Public theorems}
+\label{sec:public}
+
+\begin{table}[!htbp]
+\centering
+\caption{Public theorems. In Lean, $T_n$ is \code{towerPos n}, and columns are counted from $0$.}
+\label{tab:public}
+\footnotesize
+\begin{tabularx}{\linewidth}{@{}L{5.7cm} Y@{}}
+\toprule
+\textbf{Declaration} & \textbf{Statement} \\
+\midrule
+\code{Main.connect4_seven_even_win} & \lst{forall m, 3 <= m -> WinFor (2*m) .black (7*(2*m)) emptyBoard} \\
+\code{BaseHeights.connect4_7x6_black_win} & \lst{WinFor 6 .black (7*6) emptyBoard} \\
+\code{BaseHeights.connect4_7x8_black_win} & \lst{WinFor 8 .black (7*8) emptyBoard} \\
+\midrule
+\code{seven_even_win_of_all_odd_towers} & \cref{prop:tower} \\
+\code{Stage123Certs.won_side_ge11} & even \lst{H >= 14}, odd \lst{11 <= n < H}, \lst{w <= 2}: \lst{Won H (play (towerPos n) w .white)} \\
+\code{Stage123Certs.won_full_ge14} & even \lst{H >= 14}: \lst{Won H (towerPos H)} \\
+\midrule
+\code{Check5Sound.check5All_sound} & \cref{thm:sound} \\
+\code{Check78Sound.check78All_sound} & \cref{thm:blocksound} \\
+\code{Check1213Sound.check12All_sound} & \cref{thm:pairsound} \\
+\code{Check1213Sound.check13All_sound} & \cref{thm:elevensound} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{What has to be trusted}
+\label{sec:tcb}
+
+The main theorem is as reliable as the definitions it mentions. Everything else, including each certificate, is checked by the kernel.
+\begin{itemize}
+  \item The Lean~4 kernel of the toolchain above and the axioms \code{propext}, \code{Classical.choice} and \code{Quot.sound}. No proof uses \code{sorry} or \code{native_decide}, and no axiom is declared.
+  \item The following definitions in \code{Game.lean}, $45$ lines that depend only on Lean's core library. They are the content of \cref{sec:rules}.
+\end{itemize}
+\begin{center}
+\footnotesize
+\begin{tabularx}{0.93\linewidth}{@{}l Y@{}}
+\toprule
+\textbf{Lines} & \textbf{Definitions} \\
+\midrule
+21--24, 26--28 & \code{Player}, \code{Player.opponent} \\
+55, 57 & \code{Board}, \code{emptyBoard} \\
+60--63, 109--114 & \code{stone}, \code{cellAtInt} \\
+140--141, 144--148 & \code{HasFourDir}, \code{HasFour} \\
+151, 152, 154--155 & \code{Legal}, \code{BoardFull}, \code{play} \\
+163--165, 167--168 & \code{totalStones}, \code{toMove} \\
+193--202 & \code{WinFor} \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+Starting from the main theorem, the two theorems for fixed heights and the two theorems of \cref{cor:ge14}, the dependency graph of the kernel reaches $100{,}078$ constants in $1{,}482$ project modules. None of them is \code{unsafe} or \code{partial}, and the primitive axioms are exactly the three above. The $4$ modules that are not reached belong to the auxiliary table with $175$ nodes in \cref{tab:stages}, to which no certificate of the second or third stage refers.
+
+\subsection{Build record}
+\label{sec:receipts}
+
+\begin{table}[!htbp]
+\centering
+\caption{Modules and size of the compiled files (\code{.olean}) in the reference build.}
+\label{tab:build}
+\small
+\begin{tabular}{@{}l r r r@{}}
+\toprule
+\textbf{Part} & \textbf{Certificates} & \textbf{Modules} & \textbf{Bytes} \\
+\midrule
+handwritten and assembly & & $61$ & $176{,}487{,}744$ \\
+$n=1,3$ & $12$ & $131$ & $15{,}305{,}624$ \\
+other explicit certificates & $31$ & $598$ & $723{,}080{,}904$ \\
+first stage & $9$ & $298$ & $22{,}333{,}496$ \\
+second stage & $6$ & $232$ & $15{,}433{,}200$ \\
+third stage & $3$ & $166$ & $11{,}559{,}368$ \\
+\midrule
+total & $61$ & $1{,}486$ & $964{,}200{,}336$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Compilation and replay.} All $1{,}486$ modules were compiled from source, and each of them passes \code{leanchecker -v}. This tool reads the declarations of a module from its \code{.olean} file and has the kernel check them again, which rules out that the compiled files differ from what the kernel accepted. For $49$ of the $61$ certificates the modules were also compiled from scratch on a second machine. Once the certificates are compiled, \code{Main} takes $55$ seconds.
+
+\paragraph{Continuous integration.} On every commit to the repository, $58$ handwritten modules with the rules, the checkers and the soundness theorems are compiled cold and replayed one by one. The C++ checkers verify all $61$ certificates. The \code{.olean} files of the certificate modules in the release are replayed in $20$ parallel jobs. Finally \code{BaseHeights}, \code{Stage123Certs} and \code{Main} are compiled cold, and the dependency graph and the axioms are audited.
+
+\paragraph{Independent checks.} Five checkers in C++ share no code with the Lean part or with the search programs. They verify all certificates, and they verify that every position needed at each even height from $6$ to $200$ is covered by one of them. Another program plays the strategies on real boards. Appendix~\ref{app:recheck} gives the results.
+
+\subsection{Provenance}
+
+The mathematics, the search programs and the Lean proofs were produced by the AI systems named as authors, working in separate sessions. One human coordinator carried material between the sessions, arranged the long computations on local and cloud hardware, and decided the direction of the project. Solver results at fixed heights were used only to discover and to refute statements, never as a proof for all heights.
+
+\section{Consequences and open problems}
+\label{sec:open}
+
+\subsection{Some consequences}
+
+\paragraph{The first move.} The proof also shows that at every even height $H\ge6$ opening in the centre is a winning move. As long as White stays in the centre, playing there again is a winning move for Black, until the column is full.
+
+\paragraph{Comparison with six columns.} On six columns the second player wins at even heights $H\ge4$ and the first player at odd heights $H\ge7$ \cite{c4w6}. On seven columns the first player wins at even heights $H\ge6$. At even heights both boards have an even number of cells, so the difference cannot be explained by who makes the last move on a full board. What distinguishes seven columns is the centre: every non-vertical line meets it, and by holding it the first player gets all its odd rows.
+
+\paragraph{The first player needs time.} The first player's win depends on the ceiling.
+
+\begin{corollary}
+\label{cor:time}
+Let $H\ge6$ be even. For every winning strategy of the first player on $7\times H$ there is a game played according to it that lasts more than $H$ moves.
+\end{corollary}
+
+\begin{proof}
+Suppose that some strategy always wins within $H$ moves. During the first $H$ moves no column grows beyond row $H$, so the ceiling has no effect, and the same strategy wins on the strip of seven columns without a ceiling. But the strip of seven columns without a ceiling is a draw \cite{yamaguchi2014}, a contradiction.
+\end{proof}
+
+\cref{cor:time} is proved on paper only and uses a result from the literature. It shows that the time Black needs to win grows without bound as $H$ grows: on high boards there is no strategy that wins in the lowest few rows. This agrees with our certificates, in which almost all final positions are won by waiting.
+
+\subsection{Open problems}
+
+\begin{enumerate}
+  \item \emph{Odd heights.} The boards $7\times5$, $7\times7$ and $7\times9$ are draws \cite{tromp2026,steininger2026}, and to our knowledge nothing has been published about higher odd heights. Most of \cref{sec:above} is phrased in terms of the parity of the remainders and does not require $H$ to be even; shift-down, the finite check and folding can be used as they are. Only the count of tempo moves (\cref{lem:count}) needs $H$ even. At odd heights the number of open or closed odd columns is even, the same waiting is one move short, and a further analysis is needed.
+  \item \emph{A shorter proof.} The $61$ certificates have $13.33$ million positions, and $95\%$ of them are in the explicit certificates. The $18$ certificates with blocks have only $0.65$ million, and yet they cover all heights for $n\ge11$. Can blocks also be used when the centre is lower, or can a stronger criterion for leaves bring the first part down to the same size?
+  \item \emph{A strategy that a person can read.} The last row of \cref{tab:replies} is the same for all $n\ge11$ and all heights. When White plays in column~$2$, Black almost always answers on top. Can the strategy for a high centre be written as a few rules that work without tables?
+  \item \emph{Wider boards.} On eight or more columns no single column meets all non-vertical lines, so holding the centre no longer works. Shift-down, repeatable blocks and waiting do not depend on the width. With what kind of opening can they treat eight columns at even heights?
+  \item \emph{Formalizing the meaning of the strategy.} \cref{lem:strategy} and \cref{cor:time} are proved only on paper. The first links ``wins within $k$ moves'' to strategies in the usual sense. With a formal proof of it the main theorem could be stated directly as a theorem about strategies.
+\end{enumerate}
+
+\section*{Code and data}
+\addcontentsline{toc}{section}{Code and data}
+
+The Lean sources, the $61$ certificates, the independent checkers, and the export and reproduction scripts are available at
+\begin{center}
+\url{https://github.com/wugang6812/seven-column-connect-four}
+\end{center}
+This paper corresponds to release \code{v1.0.0} \cite{c4w7archive}. Checking only the certificates requires Python~3 and a C++ compiler; run \code{scripts/verify_certs.py}, which takes about a minute. To check the whole theorem in the Lean kernel, run \code{scripts/reproduce.py}.
+
+\begin{thebibliography}{99}
+\small\raggedright
+\setlength{\itemsep}{3pt}
+
+\bibitem{allis1988}
+L.~V. Allis.
+\newblock \emph{A Knowledge-Based Approach of Connect-Four. The Game is Solved: White Wins}.
+\newblock Master's thesis, Vrije Universiteit Amsterdam, Report IR-163, October 1988.
+\newblock \url{https://tromp.github.io/c4/connect4_thesis.pdf}.
+
+\bibitem{allen1989}
+J.~D. Allen.
+\newblock A note on the computer solution of Connect-Four.
+\newblock In D.~N.~L. Levy and D.~F. Beal (eds.), \emph{Heuristic Programming in Artificial Intelligence: The First Computer Olympiad}, pages 134--135. Ellis Horwood, 1989.
+
+\bibitem{tromp2008}
+J.~Tromp.
+\newblock Solving Connect-4 on medium board sizes.
+\newblock \emph{ICGA Journal}, 31(2):110--112, 2008.
+\newblock \href{https://doi.org/10.3233/ICG-2008-31205}{doi:10.3233/ICG-2008-31205}.
+
+\bibitem{tromp2026}
+J.~Tromp.
+\newblock \emph{John's Connect Four Playground}.
+\newblock \url{https://tromp.github.io/c4/c4.html}, accessed December 2026.
+
+\bibitem{steininger2026}
+C.~Steininger.
+\newblock \emph{A fast Connect 4 solver}.
+\newblock GitHub repository and table of results, \url{https://github.com/ChristopheSteininger/c4}, accessed December 2026.
+
+\bibitem{yamaguchi2012}
+Y.~Yamaguchi, K.~Yamaguchi, T.~Tanaka, and T.~Kaneko.
+\newblock Infinite Connect-Four is solved: Draw.
+\newblock In \emph{Advances in Computer Games (ACG 2011)}, LNCS 7168, pages 208--219. Springer, 2012.
+\newblock \href{https://doi.org/10.1007/978-3-642-31866-5_18}{doi:10.1007/978-3-642-31866-5\_18}.
+
+\bibitem{yamaguchi2014}
+Y.~Yamaguchi, T.~Tanaka, and K.~Yamaguchi.
+\newblock Cylinder-Infinite-Connect-Four Except for Widths 2, 6, and 11 Is Solved: Draw.
+\newblock In A.~Plaat, H.~J. van den Herik and W.~A. Kosters (eds.), \emph{Computers and Games}, LNCS 8427, pages 163--174. Springer, 2014.
+\newblock \href{https://doi.org/10.1007/978-3-319-09165-5_14}{doi:10.1007/978-3-319-09165-5\_14}.
+
+\bibitem{lean4}
+L.~de~Moura and S.~Ullrich.
+\newblock The Lean 4 theorem prover and programming language.
+\newblock In \emph{Automated Deduction -- CADE 28}, LNCS 12699, pages 625--635. Springer, 2021.
+\newblock \href{https://doi.org/10.1007/978-3-030-79876-5_37}{doi:10.1007/978-3-030-79876-5\_37}.
+
+\bibitem{narrow14}
+GPT and Claude.
+\newblock Draw strategies for gravity Connect Four on one to four columns: covering strategies, optimal active-switch budgets, and Lean verification.
+\newblock Research manuscript, 2026.
+\newblock \url{https://github.com/wugang6812/narrow-connect-four/blob/v0.3.0/papers/paper-en.pdf}.
+
+\bibitem{fourcol}
+GPT and Claude.
+\newblock A uniform response algorithm and alternating-segment compression for four-column gravity Connect Four.
+\newblock Research manuscript, 2026.
+\newblock \url{https://github.com/wugang6812/narrow-connect-four/blob/v0.3.0/papers/algorithm-en.pdf}.
+
+\bibitem{c4w5}
+GPT, Claude, and Gemini.
+\newblock Five-column Connect Four is a draw at every finite height: parity claims, zones, clear-cut stretching, compact certificates, and a kernel-checked Lean~4 proof.
+\newblock Research manuscript, 2026.
+\newblock \url{https://github.com/wugang6812/five-column-connect-four}.
+
+\bibitem{c4w6}
+GPT, Claude, and Gemini.
+\newblock A complete classification of six-column Connect Four: pairing, projection and the central tower, a Lean~4 proof for all heights.
+\newblock Research manuscript, 2026.
+\newblock \url{https://github.com/wugang6812/six-column-connect-four}.
+
+\bibitem{c4w7archive}
+GPT, Claude, and Gemini.
+\newblock Lean~4 sources, certificates and checkers for the first-player win in seven-column Connect Four at all even heights, $61$ certificates, $1{,}486$ modules in all.
+\newblock \url{https://github.com/wugang6812/seven-column-connect-four}, release \texttt{v1.0.0}, December 25, 2026.
+
+\end{thebibliography}
+\clearpage
+\appendix
+
+\section{Encoding of the certificates}
+\label{app:encoding}
+
+\subsection{Nodes}
+
+In an explicit certificate a node is a natural number $s=B+2^{133}\cdot F$ with $175$ bits. The low $133$ bits $B$ are the bitmap of the black stones: each column has $19$ bits, and cell $(c,y)$ is bit $19(c-1)+(y-1)$. The $19$th bit of each column is always $0$ and separates adjacent columns. The high $42$ bits $F$ consist of seven fields of $6$ bits, one for each column: the low four bits are the recorded height $n_c$, the high two bits the state ($0$ open, $1$ used up, $2$ flipped, $3$ closed). White stones need not be stored, since a recorded stone that is not black is white.
+
+In a certificate with a block a node has $196$ bits. The field of a column then has $9$ bits: $5$ for the recorded height, $2$ for the state and $2$ for the kind of mixed column (\cref{app:entry}).
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}
+\draw[fill=black!9] (0,3.0) rectangle (1.02,3.62);\node[font=\scriptsize] at (0.51,3.31) {col.\ 1};\node[font=\tiny,text=black!60,anchor=north] at (0,2.98) {0};\draw[fill=black!4] (1.02,3.0) rectangle (2.04,3.62);\node[font=\scriptsize] at (1.53,3.31) {col.\ 2};\node[font=\tiny,text=black!60,anchor=north] at (1.02,2.98) {19};\draw[fill=black!9] (2.04,3.0) rectangle (3.06,3.62);\node[font=\scriptsize] at (2.55,3.31) {col.\ 3};\node[font=\tiny,text=black!60,anchor=north] at (2.04,2.98) {38};\draw[fill=black!4] (3.06,3.0) rectangle (4.08,3.62);\node[font=\scriptsize] at (3.5700000000000003,3.31) {col.\ 4};\node[font=\tiny,text=black!60,anchor=north] at (3.06,2.98) {57};\draw[fill=black!9] (4.08,3.0) rectangle (5.1,3.62);\node[font=\scriptsize] at (4.59,3.31) {col.\ 5};\node[font=\tiny,text=black!60,anchor=north] at (4.08,2.98) {76};\draw[fill=black!4] (5.1,3.0) rectangle (6.119999999999999,3.62);\node[font=\scriptsize] at (5.609999999999999,3.31) {col.\ 6};\node[font=\tiny,text=black!60,anchor=north] at (5.1,2.98) {95};\draw[fill=black!9] (6.119999999999999,3.0) rectangle (7.139999999999999,3.62);\node[font=\scriptsize] at (6.629999999999999,3.31) {col.\ 7};\node[font=\tiny,text=black!60,anchor=north] at (6.119999999999999,2.98) {114};\draw[fill=accent!12] (7.139999999999999,3.0) rectangle (7.939999999999999,3.62);\node[font=\scriptsize] at (7.539999999999999,3.31) {};\node[font=\tiny,text=black!60,anchor=north] at (7.139999999999999,2.98) {133};\draw[fill=accent!5] (7.939999999999999,3.0) rectangle (8.739999999999998,3.62);\node[font=\scriptsize] at (8.339999999999998,3.31) {};\draw[fill=accent!12] (8.739999999999998,3.0) rectangle (9.54,3.62);\node[font=\scriptsize] at (9.139999999999999,3.31) {};\draw[fill=accent!5] (9.54,3.0) rectangle (10.34,3.62);\node[font=\scriptsize] at (9.94,3.31) {};\draw[fill=accent!12] (10.34,3.0) rectangle (11.14,3.62);\node[font=\scriptsize] at (10.74,3.31) {};\draw[fill=accent!5] (11.14,3.0) rectangle (11.940000000000001,3.62);\node[font=\scriptsize] at (11.540000000000001,3.31) {};\draw[fill=accent!12] (11.940000000000001,3.0) rectangle (12.740000000000002,3.62);\node[font=\scriptsize] at (12.340000000000002,3.31) {};\node[font=\tiny,text=black!60,anchor=north] at (12.740000000000002,2.98) {175};\node[font=\scriptsize,anchor=south] at (3.57,3.66) {bitmap $B$ of black stones, $19$ bits per column};\node[font=\scriptsize,anchor=south] at (9.94,3.66) {seven fields of $6$ bits: $n_c$ ($4$), state ($2$)};
+\draw[fill=black!9] (0,1.35) rectangle (1.02,1.9700000000000002);\node[font=\scriptsize] at (0.51,1.6600000000000001) {col.\ 1};\node[font=\tiny,text=black!60,anchor=north] at (0,1.33) {0};\draw[fill=black!4] (1.02,1.35) rectangle (2.04,1.9700000000000002);\node[font=\scriptsize] at (1.53,1.6600000000000001) {col.\ 2};\node[font=\tiny,text=black!60,anchor=north] at (1.02,1.33) {19};\draw[fill=black!9] (2.04,1.35) rectangle (3.06,1.9700000000000002);\node[font=\scriptsize] at (2.55,1.6600000000000001) {col.\ 3};\node[font=\tiny,text=black!60,anchor=north] at (2.04,1.33) {38};\draw[fill=black!4] (3.06,1.35) rectangle (4.08,1.9700000000000002);\node[font=\scriptsize] at (3.5700000000000003,1.6600000000000001) {col.\ 4};\node[font=\tiny,text=black!60,anchor=north] at (3.06,1.33) {57};\draw[fill=black!9] (4.08,1.35) rectangle (5.1,1.9700000000000002);\node[font=\scriptsize] at (4.59,1.6600000000000001) {col.\ 5};\node[font=\tiny,text=black!60,anchor=north] at (4.08,1.33) {76};\draw[fill=black!4] (5.1,1.35) rectangle (6.119999999999999,1.9700000000000002);\node[font=\scriptsize] at (5.609999999999999,1.6600000000000001) {col.\ 6};\node[font=\tiny,text=black!60,anchor=north] at (5.1,1.33) {95};\draw[fill=black!9] (6.119999999999999,1.35) rectangle (7.139999999999999,1.9700000000000002);\node[font=\scriptsize] at (6.629999999999999,1.6600000000000001) {col.\ 7};\node[font=\tiny,text=black!60,anchor=north] at (6.119999999999999,1.33) {114};\draw[fill=accent!12] (7.139999999999999,1.35) rectangle (8.139999999999999,1.9700000000000002);\node[font=\scriptsize] at (7.639999999999999,1.6600000000000001) {};\node[font=\tiny,text=black!60,anchor=north] at (7.139999999999999,1.33) {133};\draw[fill=accent!5] (8.139999999999999,1.35) rectangle (9.139999999999999,1.9700000000000002);\node[font=\scriptsize] at (8.639999999999999,1.6600000000000001) {};\draw[fill=accent!12] (9.139999999999999,1.35) rectangle (10.139999999999999,1.9700000000000002);\node[font=\scriptsize] at (9.639999999999999,1.6600000000000001) {};\draw[fill=accent!5] (10.139999999999999,1.35) rectangle (11.139999999999999,1.9700000000000002);\node[font=\scriptsize] at (10.639999999999999,1.6600000000000001) {};\draw[fill=accent!12] (11.139999999999999,1.35) rectangle (12.139999999999999,1.9700000000000002);\node[font=\scriptsize] at (11.639999999999999,1.6600000000000001) {};\draw[fill=accent!5] (12.139999999999999,1.35) rectangle (13.139999999999999,1.9700000000000002);\node[font=\scriptsize] at (12.639999999999999,1.6600000000000001) {};\draw[fill=accent!12] (13.139999999999999,1.35) rectangle (14.139999999999999,1.9700000000000002);\node[font=\scriptsize] at (13.639999999999999,1.6600000000000001) {};\node[font=\tiny,text=black!60,anchor=north] at (14.139999999999999,1.33) {196};\node[font=\scriptsize,anchor=south] at (3.57,2.0100000000000002) {bitmap $B$ of black stones, $19$ bits per column};\node[font=\scriptsize,anchor=south] at (10.639999999999999,2.0100000000000002) {seven fields of $9$ bits: $n_c$ ($5$), state ($2$), mixed ($2$)};
+\draw[fill=gold!25] (0,-0.4) rectangle (1.0,0.21999999999999997);\node[font=\scriptsize] at (0.5,-0.09000000000000002) {type};\node[font=\tiny,text=black!60,anchor=north] at (0,-0.42000000000000004) {};\draw[fill=gold!12] (1.0,-0.4) rectangle (2.0,0.21999999999999997);\node[font=\scriptsize] at (1.5,-0.09000000000000002) {sym.};\node[font=\tiny,text=black!60,anchor=north] at (1.0,-0.42000000000000004) {};\draw[fill=gold!25] (2.0,-0.4) rectangle (3.0,0.21999999999999997);\node[font=\scriptsize] at (2.5,-0.09000000000000002) {frozen};\node[font=\tiny,text=black!60,anchor=north] at (2.0,-0.42000000000000004) {};\draw[fill=warn!8] (3.0,-0.4) rectangle (5.6,0.21999999999999997);\node[font=\scriptsize] at (4.3,-0.09000000000000002) {rows of threats};\node[font=\tiny,text=black!60,anchor=north] at (3.0,-0.42000000000000004) {};\draw[fill=accent!14] (5.6,-0.4) rectangle (6.75,0.21999999999999997);\node[font=\scriptsize] at (6.175,-0.09000000000000002) {answer};\node[font=\tiny,text=black!60,anchor=north] at (5.6,-0.42000000000000004) {};\draw[fill=accent!6] (6.75,-0.4) rectangle (8.25,0.21999999999999997);\node[font=\scriptsize] at (7.5,-0.09000000000000002) {to close};\node[font=\tiny,text=black!60,anchor=north] at (6.75,-0.42000000000000004) {};\draw[fill=accent!14] (8.25,-0.4) rectangle (9.25,0.21999999999999997);\node[font=\scriptsize] at (8.75,-0.09000000000000002) {mirror};\node[font=\tiny,text=black!60,anchor=north] at (8.25,-0.42000000000000004) {};\draw[fill=accent!6] (9.25,-0.4) rectangle (11.25,0.21999999999999997);\node[font=\scriptsize] at (10.25,-0.09000000000000002) {successor};\node[font=\tiny,text=black!60,anchor=north] at (9.25,-0.42000000000000004) {};\draw[fill=white] (11.25,-0.4) rectangle (13.35,0.21999999999999997);\node[font=\scriptsize] at (12.3,-0.09000000000000002) {next move $\cdots$};\node[font=\tiny,text=black!60,anchor=north] at (11.25,-0.42000000000000004) {};\node[font=\tiny,text=black!60,anchor=north] at (0.5,-0.42) {$2$ bits};\node[font=\tiny,text=black!60,anchor=north] at (1.5,-0.42) {$1$ bit};\node[font=\tiny,text=black!60,anchor=north] at (2.5,-0.42) {$1$ bit};\node[font=\tiny,text=black!60,anchor=north] at (4.3,-0.42) {$7\times4$ bits};\node[font=\tiny,text=black!60,anchor=north] at (6.175,-0.42) {$4$ bits};\node[font=\tiny,text=black!60,anchor=north] at (7.5,-0.42) {$7$ bits};\node[font=\tiny,text=black!60,anchor=north] at (8.75,-0.42) {$1$ bit};\node[font=\tiny,text=black!60,anchor=north] at (10.25,-0.42) {$26$ bits};
+\end{tikzpicture}
+\caption{Bit layout of nodes and proof streams. Top: a node of an explicit certificate, $175$ bits. Middle: a node with a block, $196$ bits. Bottom: the proof stream of an internal node, which stores one answer for each possible white move.}
+\label{fig:bits}
+\end{figure}
+
+In this layout the four cells of a vertical, rising, horizontal or falling line are four bits at distance $1$, $20$, $19$ or $18$. A bitmap $M$ contains a line with distance $d$ if and only if
+\[
+  a\wedge(a\gg 2d)\ne0,\qquad a=M\wedge(M\gg d).
+\]
+Condition (i) of \cref{prop:finite} can therefore be checked as follows: from the set of starting cells of lines in $P$, remove the starting cells of lines whose four cells are all supported; the result must be empty \leanref{C4W7.PackTree.canBitPar19}.
+
+\subsection{Proof streams}
+
+Each node also has a piece of proof data, its \emph{proof stream}. It contains, in this order:
+\begin{itemize}[nosep]
+  \item two bits for the type (double threat, waiting, or internal node), one bit that says whether the node is symmetric, and one bit that says whether there are frozen columns;
+  \item if there are frozen columns, the row of Black's threat in each column; the checker adds this cell to $B$ and verifies that Black then has a four;
+  \item for a double threat, the numbers of the two columns; for waiting, one bit that selects \cref{thm:wait} or \cref{thm:wait2}, the number of the anchor and the row of the threat. The tempo table is not stored; the checker searches for it recursively, at most three levels deep;
+  \item for an internal node, one answer for each possible white move. If the answer wins at once, this is the number of its column. Otherwise it is the kind of answer and its column, the columns to be closed afterwards ($7$ bits), whether the successor is mirrored ($1$ bit), and the number of the successor ($26$ bits). Symmetric nodes store only the moves in the first four columns.
+\end{itemize}
+
+Certificates with blocks have a few more kinds of answer. A tempo move into the block lists three successors, and a centre pair gives the place of $S^{\downarrow}$ in the same certificate and in an earlier one. For a threat that uses a mixed column the stream also says which kind of line it is (\cref{lem:mixed}).
+
+The number of a successor must be smaller than that of the current node. The checker fetches the successor and compares it bit by bit with the pattern it has computed. The nodes are packed, $16$ consecutive ones into one natural number, at the leaves of a binary tree; the proof streams are in a second tree of the same shape. The checker walks through both trees in step, and only fetching a successor requires a descent from the root \leanref{C4W7.Check5Core.checkSubtree, C4W7.Check5Core.check5Step}.
+
+\section{Longer proofs about blocks}
+\label{app:proofs}
+
+We use the notation of \cref{sec:block}: $H=14+2k$, and the block has $L=4+2k$ rows. We describe a cell of the block by its \emph{offset} $j$, meaning the cell $(c,7+j)$ with $0\le j<L$. The upper image takes a cell of the model with offset $j\ge1$ to offset $j+2k$.
+
+\subsection{Colours inside the block}
+\label{app:pattern}
+
+Apart from answering on top, Black only makes tempo moves in the block. A column contains at most two tempo stones there. The first changes the order of play from White to Black and lies at an even offset $e$; the second changes it back and lies at an odd offset $f>e$. If there is no first tempo stone we put $e=L$, and if there is no second one $f=L+1$. A column that enters the block with a black stone corresponds to $e=0$.
+
+\begin{lemma}[Colours inside the block]
+\label{lem:pattern}
+A stone at offset $j$ is black if and only if one of the following holds: $j<e$ and $j$ is odd; $e\le j<f$ and $j$ is even; $j\ge f$ and $j$ is odd. Consequently:
+\begin{enumerate}[label=(\roman*),nosep]
+  \item every white stone at an offset $j\ge1$ sits on a black stone;
+  \item in a column that is not mixed, that is, with $f=L+1$ and $e\in\{0,L\}$, the colour depends only on the parity of $j$.
+\end{enumerate}
+\lean{C4W7.Block.blkB}
+\end{lemma}
+
+\begin{proof}
+In each of the three ranges the players alternate, and where the range changes Black plays twice in a row. A white stone inside a range sits on a black one, and no range begins with a white stone at offset $j\ge1$, because each new range begins with a tempo stone.
+\end{proof}
+
+Part (i) is \cref{lem:blockcov}.
+
+\subsection{Tempo moves into the block}
+\label{app:entry}
+
+\begin{proof}[The three cases of \cref{def:entry} and proof of \cref{lem:mixed}]
+Let column~$c$ be in the block with $n_c=6$, and let it have $6+2j$ stones on the real board, $0\le j\le L/2$. The tempo stone lands at offset $e=2j$.
+
+If $e=0$, the tempo stone is in the first row of the block. From then on White gets the odd offsets, as in a column in the block with $n_c=7$; this is case (A). If $e=L$, White has already climbed through the whole block, the tempo stone is in the first row above it, and all stones are known; this is case (B). On the model he has climbed four rows, and the colours are white, black, white, black.
+
+Let $2\le e\le L-2$; this is case (C). By \cref{lem:pattern} the cell at offset $1$ is black. This is (i); the cell is in row~$8$ and we use its lower image. From the tempo stone up to the top of the block the black stones are at even offsets, so after White has left the block the stone at offset $L-2$ is black. The length of the block is even, so White has offset $L-1$, and Black's answer is in the first row above the block. This is (iii), with upper images: $(c,9)$ has offset $2$, which becomes $L-2$ after moving up by $2k$.
+
+For (ii), take a line on the model that lies in the block and contains $(c,9)$, and move it up by $\sigma=e-2$ rows. Since $\sigma$ is even and $0\le\sigma\le 2k$, the line stays in the block. The cell in the mixed column goes to offset $e$, which is the tempo stone and black. The columns of the two other cells have passed the block and are not mixed, so by \cref{lem:pattern}~(ii) their colours do not change. Hence only one cell is missing.
+
+It remains to see how the model uses these facts. All four cells of the mixed column in the block belong to $P$, so white stones of the real board in this column fall into $P$ under lower as well as upper images. Above the block White has odd offsets, as for $n_c=7$. The threat $(c_1,t)$ obtained from (ii) lies somewhere in the block on the real board. If column~$c_1$ is in the block, Black wins on top as soon as White climbs to the cell below the threat, so White cannot leave the block. If White had already climbed past that cell, then by parity the cell belongs to Black, and he would have made four at the moment when he played the tempo stone.
+\end{proof}
+
+\paragraph{A second tempo stone in the block.} Let column~$c$ be in the block with $n_c=7$, and let Black make another tempo move there, which lands at an odd offset $f$. The discussion is parallel to the one above.
+\begin{enumerate}[label=(\Alph*$'$)]
+  \item $f=1$ (only if the column is not mixed): the first two rows of the block are black. We put $n_c=8$, and the column is still in the block; White leaves it when he plays in row $11$ of the model.
+  \item $f=L+1$: the tempo stone is in the second row above the block. We put $n_c=12$, and $(c,11)$ and $(c,12)$ are both black.
+  \item $f$ lies in between: the column is mixed and is recorded with $n_c=8$, and all four cells of the block belong to $P$. If it was not mixed before, $(c,7)$ and $(c,9)$ can be used with lower images; in lines that lie entirely in the block, the two adjacent black stones can be treated as being in rows $9$ and $10$; and once White has left the block, $(c,10)$ can be used with its upper image. If the column was already mixed, only $(c,8)$ with its lower image and, once White has left the block, $(c,10)$ can be used.
+\end{enumerate}
+All of this can be read off \cref{lem:pattern}. For example, after White has left the block the odd offsets $j\ge f$ are black. So offset $L-1$ is black, and this is the upper image of $(c,10)$. In case (A$'$) the pattern ``black, black'' does not repeat along the block, so the first row of the block is not used with an upper image. In the set $P'$ of \cref{prop:toprow} the cell $(c,7)$ has to be added for such a column too, because on the real board the cell at offset $2k\ge2$ belongs to White. \leanref{C4W7.Block.ColM.freeB, C4W7.Block.BLc, C4W7.Block.BUc, C4W7.Block.BXc}
+
+\subsection{A threat in the first row above the block}
+\label{app:toprow}
+
+\begin{proof}[Proof of \cref{prop:toprow}]
+For $k=0$ the real board is the model, and \cref{thm:wait2} applies directly. Let $k\ge1$. Black follows the strategy of \cref{thm:wait2}; on the real board the threat is at $(m,11+2k)$. We only have to show that White makes no four.
+
+Let $L$ be a non-vertical white four with an exceptional stone $z$. Compared with the proof of \cref{prop:fold} the only new case is $z=(m,10+2k)$, in the last row of the block. The lowest row of $L$ is then at least $7+2k$.
+
+If it is at least $8+2k$, move $L$ down by $2k$ rows. This gives a line on the model that lies in $P$ and contains $(m,10)\in N$, which the conditions of \cref{thm:wait2} exclude.
+
+If the lowest row is $7+2k$, then $L$ is a diagonal, $z$ is its highest cell, and $L$ occupies rows $7+2k$ to $10+2k$. Moving it down by $2k$ rows gives a diagonal $L'$ on the model with lowest row~$7$ that contains $(m,10)$. By \cref{lem:image} its three cells in rows $8$ to $10$ lie in $P$. Let $(c,7)$ be its cell in row~$7$. On the real board $(c,7+2k)$ is white, and its offset $2k$ is even. If the column entered the block with a white stone, or is mixed, or has $n_c\le6$ and is flipped, then $(c,7)\in P$. If it entered the block with a black stone and was not flipped, then even offsets belong to Black, a contradiction. What remains are columns that entered with a black stone and were flipped later, and for these $(c,7)\in P'$. So $L'$ is contained in $P'$, contrary to the assumption.
+
+Each step in the tempo table flips another column and enlarges $P$ and $P'$, so the check has to be repeated after every step.
+\end{proof}
+
+\subsection{Lowering by two rows}
+\label{app:lower}
+
+\begin{proof}[Proof of \cref{lem:pair}]
+Put $k'=k+1$. The new block consists of rows $7$ to $10+2k'=12+2k$, and the upper part begins with row $13+2k$. We go through the columns.
+
+\emph{The centre.} After the pair it has $13+2k'$ stones and alternates in colour from the bottom. With parameter $k'$ this matches $n_4=13$.
+
+\emph{Columns with $n_c\le6$ and columns with $n_c=7$.} Their recorded stones are in row~$7$ or below, and nothing changes. In closed and flipped columns the pattern above the recorded part does not depend on the length of the block. For columns in the block the bound on the number of stones is relaxed by two, so the position still matches.
+
+\emph{Columns with $n_c\ge12$.} The stones in rows $11+2k$ and $12+2k$ of the real board are the stones in rows $11$ and $12$ of the model. By assumption they continue the pattern of the block, so the colours alternate in the new block as well. In the old description a stone of the upper part in row $y\ge13$ of the model was in row $y+2k$ of the real board. In the new description the same stone is in row $y-2$ of the model, since $y+2k=(y-2)+2k'$. So the recorded height drops by $2$ and the stones above move down by two rows. If $(c,7)$ is white and $n_c=12$, the stones above row~$6$ are a number of pairs ``white, black'' and White has not left the new block, so the column may be recorded as being in the block with $n_c=6$. If $(c,7)$ is black and $n_c=13$, the stones above row~$7$ are a number of pairs ``white, black'', the last black stone is in the first row above the new block, and the column may be recorded as being in the block with $n_c=7$. Mixed columns are treated in the same way; the position of the tempo stone does not change.
+
+\emph{Used-up columns.} On the real board such a column reaches the ceiling, and above the recorded part White has the even rows. After two rows have been removed, the recorded height is filled up to $14$ again with stones of the same parity.
+
+\emph{The height.} With parameter $k'$ the model with open top is valid for $H\ge16+2k'$; this gives (a). If $H=14+2k'$, the model of \cref{sec:block} is valid with parameter $k'$: after dropping by $2$ the recorded heights are at most $13$, and used-up columns are filled up to exactly $14$ rows. This gives (b).
+\end{proof}
+
+\section{List of certificates}
+\label{app:certs}
+
+\cref{tab:certs} lists all $61$ certificates with the name of the Lean module (prefix \code{C4W7.Certs}), the statement, the number of nodes, the size of the file and the first $12$ hexadecimal digits of its SHA-256 digest. In the names of modules \code{W0}, \code{W1}, \code{W2} correspond to $w=1,2,3$ in this paper, \code{C5} means $n=5$, and so on; the names of opening certificates are move strings with columns counted from $0$. The complete digests and the file names are in \code{scripts/certs.tsv} in the repository.
+
+\begin{footnotesize}
+\setlength{\tabcolsep}{4pt}\renewcommand{\arraystretch}{1.02}
+\begin{longtable}{@{}l l r r l@{}}
+\caption{The $61$ certificates.}\label{tab:certs}\\
+\toprule
+\textbf{Module} & \textbf{Statement or content} & \textbf{Nodes} & \textbf{Bytes} & \textbf{SHA-256} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Module} & \textbf{Statement or content} & \textbf{Nodes} & \textbf{Bytes} & \textbf{SHA-256} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\code{Open_H06_30} & $n=1$, $w=1$, $H=6$ & $9{,}978$ & $32{,}781$ & \code{7fdf4a322d87} \\
+\code{Open_H06_31} & $n=1$, $w=2$, $H=6$ & $13{,}037$ & $42{,}462$ & \code{838585e33d87} \\
+\code{Open_H06_32} & $n=1$, $w=3$, $H=6$ & $49{,}092$ & $164{,}381$ & \code{3473a532061b} \\
+\code{Open_H06_3330} & $n=3$, $w=1$, $H=6$ & $1{,}227$ & $3{,}860$ & \code{df781446590e} \\
+\code{Open_H06_3331} & $n=3$, $w=2$, $H=6$ & $853$ & $2{,}718$ & \code{56e9791a2445} \\
+\code{Open_H06_3332} & $n=3$, $w=3$, $H=6$ & $1{,}196$ & $3{,}795$ & \code{5250a10ad153} \\
+\code{Open_Univ08_30} & $n=1$, $w=1$, even $H\ge8$ & $13{,}135$ & $43{,}696$ & \code{41fd5a0aa62b} \\
+\code{Open_Univ08_31} & $n=1$, $w=2$, even $H\ge8$ & $74{,}430$ & $251{,}137$ & \code{500fd5cb1770} \\
+\code{Open_Univ08_32} & $n=1$, $w=3$, even $H\ge8$ & $46{,}018$ & $151{,}385$ & \code{058ea6325b76} \\
+\code{Open_Univ08_3330} & $n=3$, $w=1$, even $H\ge8$ & $3{,}156$ & $10{,}217$ & \code{e1d33996a66b} \\
+\code{Open_Univ08_3331} & $n=3$, $w=2$, even $H\ge8$ & $3{,}312$ & $10{,}637$ & \code{f5d346881127} \\
+\code{Open_Univ08_3332} & $n=3$, $w=3$, even $H\ge8$ & $2{,}301$ & $7{,}524$ & \code{fd4a3a4f3087} \\
+\midrule
+\code{H06_C5_W0} & $n=5$, $w=1$, $H=6$ & $11{,}077$ & $37{,}702$ & \code{18c1cd31caa6} \\
+\code{H06_C5_W1} & $n=5$, $w=2$, $H=6$ & $23{,}585$ & $80{,}870$ & \code{1413f3a37897} \\
+\code{H06_C5_W2} & $n=5$, $w=3$, $H=6$ & $8{,}639$ & $30{,}124$ & \code{13c212fed3d1} \\
+\code{H06_Full} & full centre, $H=6$ & $2{,}821$ & $9{,}184$ & \code{566f203765e9} \\
+\code{H08_C5_W0} & $n=5$, $w=1$, $H=8$ & $11{,}310$ & $39{,}993$ & \code{3cf031b00bc2} \\
+\code{H08_C5_W1} & $n=5$, $w=2$, $H=8$ & $152{,}298$ & $533{,}509$ & \code{b1f7ca31f504} \\
+\code{H08_C5_W2} & $n=5$, $w=3$, $H=8$ & $28{,}334$ & $100{,}135$ & \code{40332dfd8d52} \\
+\code{H08_C7_W0} & $n=7$, $w=1$, $H=8$ & $50{,}820$ & $183{,}801$ & \code{9bd627c4b898} \\
+\code{H08_C7_W1} & $n=7$, $w=2$, $H=8$ & $68{,}608$ & $245{,}931$ & \code{b76c4ee6842c} \\
+\code{H08_C7_W2} & $n=7$, $w=3$, $H=8$ & $39{,}261$ & $137{,}972$ & \code{27ebfc6a4d14} \\
+\code{H08_Full} & full centre, $H=8$ & $7{,}879$ & $26{,}444$ & \code{010618761312} \\
+\code{H10_C7_W0} & $n=7$, $w=1$, $H=10$ & $342{,}673$ & $1{,}286{,}948$ & \code{89ec2bda9c9c} \\
+\code{H10_C7_W1} & $n=7$, $w=2$, $H=10$ & $1{,}523{,}565$ & $5{,}662{,}292$ & \code{67fd4bb3a00b} \\
+\code{H10_C7_W2} & $n=7$, $w=3$, $H=10$ & $371{,}244$ & $1{,}381{,}267$ & \code{5794c4d9b6ac} \\
+\code{H10_C9_W0} & $n=9$, $w=1$, $H=10$ & $252{,}186$ & $936{,}287$ & \code{e640eeb93c84} \\
+\code{H10_C9_W1} & $n=9$, $w=2$, $H=10$ & $766{,}481$ & $2{,}827{,}026$ & \code{f6e8a4e457c7} \\
+\code{H10_C9_W2} & $n=9$, $w=3$, $H=10$ & $161{,}368$ & $574{,}497$ & \code{18c88146397d} \\
+\code{H10_Full} & full centre, $H=10$ & $14{,}804$ & $49{,}979$ & \code{5150457755d9} \\
+\code{H12_C11_W0} & $n=11$, $w=1$, $H=12$ & $359{,}136$ & $1{,}322{,}699$ & \code{b61e51b2e77c} \\
+\code{H12_C11_W1} & $n=11$, $w=2$, $H=12$ & $1{,}329{,}871$ & $5{,}022{,}470$ & \code{f115730a227c} \\
+\code{H12_C11_W2} & $n=11$, $w=3$, $H=12$ & $1{,}103{,}097$ & $3{,}798{,}160$ & \code{3c2ef5260570} \\
+\code{H12_Full} & full centre, $H=12$ & $31{,}460$ & $106{,}545$ & \code{69dc31653d49} \\
+\code{Univ10_C5_W0} & $n=5$, $w=1$, even $H\ge10$ & $572{,}531$ & $1{,}996{,}880$ & \code{5bc84a8412b1} \\
+\code{Univ10_C5_W1} & $n=5$, $w=2$, even $H\ge10$ & $103{,}293$ & $376{,}124$ & \code{69d3af997d7b} \\
+\code{Univ10_C5_W2} & $n=5$, $w=3$, even $H\ge10$ & $132{,}023$ & $465{,}500$ & \code{8b01962a0a66} \\
+\code{Univ12_C7_W0} & $n=7$, $w=1$, even $H\ge12$ & $640{,}512$ & $2{,}361{,}631$ & \code{f98c4e104223} \\
+\code{Univ12_C7_W1} & $n=7$, $w=2$, even $H\ge12$ & $1{,}827{,}602$ & $6{,}948{,}771$ & \code{f6ccbb207b38} \\
+\code{Univ12_C7_W2} & $n=7$, $w=3$, even $H\ge12$ & $181{,}811$ & $679{,}552$ & \code{8fd795829c89} \\
+\code{Univ12_C9_W0} & $n=9$, $w=1$, even $H\ge12$ & $1{,}324{,}618$ & $5{,}058{,}579$ & \code{1f8060b9ccf2} \\
+\code{Univ12_C9_W1} & $n=9$, $w=2$, even $H\ge12$ & $935{,}157$ & $3{,}526{,}894$ & \code{62b1dd2e1972} \\
+\code{Univ12_C9_W2} & $n=9$, $w=3$, even $H\ge12$ & $79{,}193$ & $297{,}864$ & \code{6990246e8de3} \\
+\midrule
+\code{Stage1_OneLeft_W0} & $n=H-1$, $w=1$, even $H\ge14$ & $73{,}079$ & $284{,}200$ & \code{069eeb2a8081} \\
+\code{Stage1_OneLeft_W1} & $n=H-1$, $w=2$, even $H\ge14$ & $78{,}964$ & $318{,}283$ & \code{2a2a8214d4cb} \\
+\code{Stage1_OneLeft_W2} & $n=H-1$, $w=3$, even $H\ge14$ & $33{,}794$ & $125{,}423$ & \code{9b8ff812c62c} \\
+\code{Stage1_MidFull} & full centre, even $H\ge14$ & $24{,}854$ & $83{,}502$ & \code{7b554d373c2e} \\
+\code{Stage1_Aux11_W0} & aux.\ table (one cell left), for $n=11$, $w=1$ & $175$ & $737$ & \code{3dadedf4ac22} \\
+\code{Stage1_Aux11_W1} & aux.\ table (one cell left), for $n=11$, $w=2$ & $13{,}101$ & $55{,}187$ & \code{37bc31e61ae3} \\
+\code{Stage1_Aux13_W0} & aux.\ table (one cell left), for $n\ge13$, $w=1$ & $20{,}676$ & $85{,}528$ & \code{f7be49c21372} \\
+\code{Stage1_Aux13_W1} & aux.\ table (one cell left), for $n\ge13$, $w=2$ & $5{,}786$ & $23{,}982$ & \code{80326a3ede96} \\
+\code{Stage1_Aux13_W2} & aux.\ table (one cell left), for $n\ge13$, $w=3$ & $20{,}424$ & $87{,}560$ & \code{7566a65d7c87} \\
+\midrule
+\code{Stage2_Mid13_W0} & $13\le n\le H-3$, $w=1$, even $H\ge16$ & $55{,}292$ & $227{,}916$ & \code{3955d60022fe} \\
+\code{Stage2_Mid13_W1} & $13\le n\le H-3$, $w=2$, even $H\ge16$ & $94{,}108$ & $392{,}802$ & \code{136673a6d5b5} \\
+\code{Stage2_Mid13_W2} & $13\le n\le H-3$, $w=3$, even $H\ge16$ & $30{,}997$ & $121{,}611$ & \code{72e1e41b9404} \\
+\code{Stage2_Aux13_W0} & aux.\ table ($n_4=13$), for $n=11$, $w=1$ & $3{,}740$ & $15{,}896$ & \code{d0f61e5c1073} \\
+\code{Stage2_Aux13_W1} & aux.\ table ($n_4=13$), for $n=11$, $w=2$ & $17{,}561$ & $70{,}419$ & \code{aa5486bda265} \\
+\code{Stage2_Aux13_W2} & aux.\ table ($n_4=13$), for $n=11$, $w=3$ & $3{,}199$ & $14{,}233$ & \code{b569c2256d21} \\
+\midrule
+\code{Stage3_Mid11_W0} & $n=11$, $w=1$, even $H\ge14$ & $53{,}734$ & $215{,}130$ & \code{3619493862fd} \\
+\code{Stage3_Mid11_W1} & $n=11$, $w=2$, even $H\ge14$ & $91{,}933$ & $380{,}787$ & \code{e4c0ade28c54} \\
+\code{Stage3_Mid11_W2} & $n=11$, $w=3$, even $H\ge14$ & $31{,}675$ & $124{,}361$ & \code{60497277d93a} \\
+\midrule
+Total & & $13{,}328{,}084$ & $49{,}457{,}780$ & \\
+\end{longtable}
+\end{footnotesize}
+
+\section{Index of Lean declarations}
+\label{app:index}
+
+\cref{tab:index} lists the Lean declarations of the main results, without the prefix \code{C4W7}; for the results of \cref{sec:above} see \cref{tab:lean4}. Declarations marked $\dagger$ are private to their file.
+
+\begin{table}[!htbp]
+\centering
+\caption{Main results and their Lean declarations.}
+\label{tab:index}
+\footnotesize
+\begin{tabularx}{\linewidth}{@{}L{5.6cm} Y@{}}
+\toprule
+\textbf{Paper} & \textbf{Lean declaration} \\
+\midrule
+\cref{thm:main} (main theorem) & \code{Main.connect4_seven_even_win}, \code{Main.even_ge10} \\
+\cref{cor:small} & \code{BaseHeights.connect4_7x6_black_win}, \code{BaseHeights.connect4_7x8_black_win} \\
+\cref{lem:bound} & \code{WinFor.mono}, \code{winFor_bound}, \code{won_empty_iff_winFor_full} \\
+mirror symmetry & \code{won_mirrorBoard}, \code{won_towerPos_mirror} \\
+\cref{prop:tower} (reduction) & \code{tower_full_even_induction}, \code{seven_even_win_of_all_odd_towers} \\
+\midrule
+\cref{prop:low} & \code{BaseHeights.open_univ08_tower1}, \code{BaseHeights.open_univ08_tower3}, \code{Main.univ10_c5}, \code{Main.univ12_c7}, \code{Main.univ12_c9} \\
+\cref{prop:fixed} & \code{Main.h10_c7}, \code{Main.h10_c9}, \code{Main.h12_c11}, \code{Main.h10_full}, \code{Main.h12_full}; $H=6,8$ in \code{BaseHeights}$^\dagger$ \\
+certificates and the centre & \code{Check5Bridge.won_oddTower_reply_univ_of_cert}, \code{Check5Bridge.won_oddTower_reply_of_cert}, \code{Check5Bridge.won_fullTower_of_cert} \\
+\midrule
+\cref{def:block,def:blockpattern} & \code{Block.Img}, \code{Block.ColM}, \code{Block.Matches} \\
+\cref{lem:pattern} (colours in the block) & \code{Block.blkB}, \code{Block.Shape} \\
+\cref{lem:blockcov,lem:image} & \code{Block.cov_blk}, \code{Block.cov_lo}, \code{Block.cov_hi}, \code{Block.white_old} \\
+\cref{prop:fold} (folding) & \code{Block.flat_fold}; vertical lines \code{Block.vert_new} \\
+\cref{lem:blackline} & \code{Block.bw_real}, \code{Block.lw_real}, \code{Block.now_win} \\
+leaving the block, using up & \code{Block.ColM.leave}, \code{Block.ColM.close} \\
+\cref{def:entry,lem:mixed} & \code{Block.ColM.late}, \code{Block.ColM.freeB}, \code{Block.bl_real}, \code{Block.bu_real}, \code{Block.bx_real} \\
+\cref{prop:toprow} (additional check) & \code{Block.UpOK}, \code{Block.PlanD} \\
+\cref{thm:blocksound} & \code{Check78Sound.check78All_sound} \\
+\cref{thm:oneleft} & \code{Stage123Top.OneLeft.won}, \code{Stage123Top.full_ge14} \\
+\midrule
+\cref{prop:opentop} & \code{Block.cov_top} \\
+\cref{def:lower,lem:pair} & \code{Block.LowC}, \code{Block.LowS.matches}, \code{Block.openW_pair} \\
+\cref{thm:pairsound,thm:mid} & \code{Check1213Sound.check12All_sound}, \code{Stage123Top.Mid13.won} \\
+\cref{def:rewrite} & \code{Block.Low13}, \code{Block.openW_pair13} \\
+\cref{thm:elevensound,thm:eleven} & \code{Check1213Sound.check13All_sound}, \code{Stage123Top.Mid11.won} \\
+\cref{cor:ge14} & \code{Stage123Certs.won_side_ge11}, \code{Stage123Certs.won_full_ge14} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Independent recomputations}
+\label{app:recheck}
+
+The results of this appendix are not part of the formal proof. They are an independent cross-check of the certificates and of the way the rules are modelled.
+
+\paragraph{Certificate checkers.} \cref{tab:checkers} lists the five checkers in C++. They make every decision from an explicit list of lines of four cells and use no code from the Lean part. All $61$ certificates pass, with the numbers of nodes given in \cref{tab:certs}; this takes about $20$ seconds on a machine with four cores. In total there are $7{,}492{,}553$ internal nodes, $5{,}553{,}252$ waiting leaves and $282{,}279$ double threats.
+
+\begin{table}[!htbp]
+\centering
+\caption{Independent certificate checkers.}
+\label{tab:checkers}
+\small
+\begin{tabular}{@{}l l r r r r@{}}
+\toprule
+\textbf{Program} & \textbf{Used for} & \textbf{Cert.} & \textbf{Internal} & \textbf{Waiting} & \textbf{Double} \\
+\midrule
+\code{check5.cpp} & explicit certificates (\cref{sec:exact}) & $43$ & $7{,}133{,}449$ & $5{,}266{,}850$ & $274{,}693$ \\
+\code{check7.cpp} & stage 1 & $8$ & $107{,}176$ & $88{,}640$ & $1{,}958$ \\
+\code{check8.cpp} & stage 1, second tempo stone in the block & $1$ & $31{,}955$ & $40{,}753$ & $371$ \\
+\code{check12.cpp} & stage 2 & $6$ & $116{,}059$ & $86{,}520$ & $2{,}318$ \\
+\code{check13.cpp} & stage 3 & $3$ & $103{,}914$ & $70{,}489$ & $2{,}939$ \\
+\midrule
+Total & & $61$ & $7{,}492{,}553$ & $5{,}553{,}252$ & $282{,}279$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Playing on real boards.} The program \code{ref13_c4e7.cpp} plays Black on real boards by the certificates for $n\ge11$ and for the full centre, including the transitions between the stages. White plays in several different ways, at several even heights from $14$ to $30$, starting from centres with $11$ to $H-1$ stones and from the full centre. Black won all $240{,}000$ games.
+
+\paragraph{A solver for small boards.} A solver written from scratch, a negamax search with $\alpha$-$\beta$ pruning on bitboards and a transposition table with lower and upper bounds, computed the values of $7\times1$ to $7\times6$ (\cref{tab:solver}). It uses only the rules. The results agree with Tromp's table \cite{tromp2026}, which starts at height $4$.
+
+\begin{table}[!htbp]
+\centering
+\caption{Values of the empty board from the independent solver.}
+\label{tab:solver}
+\small
+\begin{tabular}{@{}l r r r r r r@{}}
+\toprule
+Board & $7\times1$ & $7\times2$ & $7\times3$ & $7\times4$ & $7\times5$ & $7\times6$ \\
+\midrule
+Value & draw & draw & draw & draw & draw & $\B$ \\
+Search nodes & $159$ & $3{,}612$ & $86{,}232$ & $3{,}079{,}944$ & $20{,}087{,}192$ & $874{,}329{,}349$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+\end{document}

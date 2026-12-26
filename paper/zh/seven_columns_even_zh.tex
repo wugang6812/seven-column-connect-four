@@ -1,0 +1,2086 @@
+% 七列四子棋：所有偶数高度先手必胜
+% 编译：xelatex 三次
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[a4paper,margin=22mm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage[sc]{mathpazo}
+\usepackage{fontspec}
+\usepackage{babel}
+\babelprovide[import,main]{chinese}
+% Chinese has no italic: emphasis (defined terms, run-in heads) is set in the sans face, as is customary
+\babelfont{rm}[Ligatures=TeX,ItalicFont={Noto Sans CJK SC},BoldItalicFont={Noto Sans CJK SC Bold}]{Noto Serif CJK SC}
+\babelfont{sf}{Noto Sans CJK SC}
+\babelfont{tt}[Scale=0.92]{Noto Sans Mono CJK SC}
+\newfontfamily\latinrm{Linux Libertine O}[Ligatures=TeX]
+% Line breaks between Chinese text and inline math, code or references
+\XeTeXinterchartokenstate=1
+\chardef\zhIdeo=1 \chardef\zhClose=2 \chardef\zhOpen=3
+\count255="3400 \loop\XeTeXcharclass\count255=\zhIdeo \ifnum\count255<"4DBF \advance\count255 by 1 \repeat
+\count255="4E00 \loop\XeTeXcharclass\count255=\zhIdeo \ifnum\count255<"9FFF \advance\count255 by 1 \repeat
+\XeTeXcharclass`，=\zhClose \XeTeXcharclass`。=\zhClose \XeTeXcharclass`；=\zhClose
+\XeTeXcharclass`：=\zhClose \XeTeXcharclass`、=\zhClose \XeTeXcharclass`！=\zhClose
+\XeTeXcharclass`？=\zhClose \XeTeXcharclass`）=\zhClose \XeTeXcharclass`”=\zhClose
+\XeTeXcharclass`’=\zhClose \XeTeXcharclass`》=\zhClose \XeTeXcharclass`】=\zhClose
+\XeTeXcharclass`（=\zhOpen \XeTeXcharclass`“=\zhOpen \XeTeXcharclass`‘=\zhOpen
+\XeTeXcharclass`《=\zhOpen \XeTeXcharclass`【=\zhOpen
+% A break point is added only where the previous node is not glue or a penalty, so that
+% ties (~) and spaces keep their meaning; none is kept before a closing mark or after an opening one.
+\newif\ifzhafteropen
+\def\zhbreak{\ifnum\lastnodetype>-1 \ifnum\lastnodetype<11 \allowbreak\fi\fi}
+\XeTeXinterchartoks\zhIdeo 4095={\zhbreak}
+\XeTeXinterchartoks\zhClose 4095={\zhbreak}
+\XeTeXinterchartoks\zhOpen 4095={\global\zhafteropentrue}
+\XeTeXinterchartoks 4095 \zhIdeo={\ifzhafteropen\global\zhafteropenfalse\else\zhbreak\fi}
+\XeTeXinterchartoks 4095 \zhOpen={\global\zhafteropenfalse\zhbreak}
+\XeTeXinterchartoks 4095 \zhClose={\global\zhafteropenfalse\unpenalty}
+% babel makes ~ a shorthand; let it also remove a break point inserted just before it
+\makeatletter\declare@shorthand{system}{~}{\leavevmode\unpenalty\nobreak\ }\makeatother
+
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{xcolor}
+\usepackage{booktabs,tabularx,array,longtable}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage{subcaption}
+\captionsetup[sub]{font=small,labelfont=normalfont}
+\usepackage{enumitem}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,decorations.pathreplacing,patterns,shapes.geometric,fit,backgrounds}
+\PassOptionsToPackage{obeyspaces,spaces}{url}
+\usepackage{hyperref}
+\usepackage[nameinlink]{cleveref}
+\crefname{appendix}{附录}{附录}\Crefname{appendix}{附录}{附录}
+\crefname{theorem}{定理}{定理}\Crefname{theorem}{定理}{定理}
+\crefname{lemma}{引理}{引理}\Crefname{lemma}{引理}{引理}
+\crefname{corollary}{推论}{推论}\Crefname{corollary}{推论}{推论}
+\crefname{proposition}{命题}{命题}\Crefname{proposition}{命题}{命题}
+\crefname{definition}{定义}{定义}\Crefname{definition}{定义}{定义}
+\crefname{example}{例}{例}\Crefname{example}{例}{例}
+\crefname{remark}{注}{注}\Crefname{remark}{注}{注}
+\crefname{table}{表}{表}\Crefname{table}{表}{表}
+\crefname{figure}{图}{图}\Crefname{figure}{图}{图}
+\crefname{enumi}{}{}
+\crefformat{section}{#2第~#1~节#3}%
+\crefmultiformat{section}{#2第~#1~节#3}{与#2第~#1~节#3}{、#2第~#1~节#3}{与#2第~#1~节#3}%
+\crefrangeformat{section}{#3第~#1~节#4至#5第~#2~节#6}%
+\crefformat{subsection}{#2第~#1~节#3}%
+\crefmultiformat{subsection}{#2第~#1~节#3}{与#2第~#1~节#3}{、#2第~#1~节#3}{与#2第~#1~节#3}%
+\crefrangeformat{subsection}{#3第~#1~节#4至#5第~#2~节#6}%
+\newcommand{\crefpairconjunction}{与}
+\newcommand{\crefmiddleconjunction}{、}
+\newcommand{\creflastconjunction}{与}
+\newcommand{\crefrangeconjunction}{至}
+
+\definecolor{primary}{RGB}{20,54,93}
+\definecolor{accent}{RGB}{18,110,98}
+\definecolor{warn}{RGB}{168,50,50}
+\definecolor{gold}{RGB}{176,120,20}
+\definecolor{softbg}{RGB}{244,247,251}
+\definecolor{gridgray}{RGB}{176,184,194}
+\definecolor{stoneB}{RGB}{30,30,30}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=primary,
+  citecolor=accent,
+  urlcolor=primary,
+  pdftitle={七列四子棋：所有偶数高度先手必胜},
+  pdfauthor={GPT, Claude, and Gemini}
+}
+
+\setlength{\parskip}{4pt plus 1pt minus 1pt}
+\setlength{\parindent}{0pt}
+\setlength{\emergencystretch}{3em}
+\renewcommand{\arraystretch}{1.18}
+\setlist{itemsep=2pt,topsep=3pt}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+
+% Float placement: allow fuller pages of floats and text
+\renewcommand{\topfraction}{0.88}
+\renewcommand{\bottomfraction}{0.6}
+\renewcommand{\textfraction}{0.10}
+\renewcommand{\floatpagefraction}{0.80}
+\setcounter{topnumber}{3}
+\setcounter{totalnumber}{4}
+\makeatletter
+\setlength{\@fptop}{0pt}
+\setlength{\@fpsep}{14pt plus 2fil}
+\setlength{\@fpbot}{0pt plus 1fil}
+\makeatother
+
+% Chinese theorem heads: bold name and number, note in full-width brackets, no trailing point
+\newtheoremstyle{zhthm}{\topsep}{\topsep}{\normalfont}{}{\bfseries}{}{1em}%
+  {\thmname{#1}\thmnumber{\ #2}\thmnote{\mdseries（#3）}}
+\theoremstyle{zhthm}
+\newtheorem{theorem}{定理}[section]
+\newtheorem{lemma}[theorem]{引理}
+\newtheorem{corollary}[theorem]{推论}
+\newtheorem{proposition}[theorem]{命题}
+\newtheorem{definition}[theorem]{定义}
+\newtheorem{remark}[theorem]{注}
+\newtheorem{example}[theorem]{例}
+\renewcommand{\proofname}{证明}
+\makeatletter
+\renewenvironment{proof}[1][\proofname]{\par\pushQED{\qed}\normalfont
+  \topsep6\p@\@plus6\p@\relax\trivlist\item[\hskip\labelsep\bfseries #1]\hspace{1em}\ignorespaces}
+  {\popQED\endtrivlist\@endpefalse}
+\makeatother
+\AtBeginDocument{%
+  \DeclareRobustCommand{\nobreakspace}{\leavevmode\unpenalty\nobreak\ }%
+  \renewcommand{\contentsname}{目录}%
+  \renewcommand{\abstractname}{摘要}%
+  \renewcommand{\refname}{参考文献}%
+  \renewcommand{\figurename}{图}%
+  \renewcommand{\tablename}{表}%
+  \renewcommand{\appendixname}{附录}}
+
+% Lean identifiers and pointers
+\newcommand{\code}[1]{{\upshape\texttt{\small\nolinkurl{#1}}}}
+% Lean pointer at the end of a statement: on the last line if it fits, otherwise flush right on its own line
+\newcommand{\lean}[1]{{\unskip\nobreak\hfil\penalty50\hskip1.5em\hbox{}\nobreak\hfil
+  \hbox{\small(Lean: \code{#1})}\parfillskip=0pt\finalhyphendemerits=0\par}}
+\newcommand{\leanref}[1]{(Lean: \code{#1})}
+% Lean pointer to a theorem applied to one argument
+\newcommand{\leanapp}[2]{{\unskip\nobreak\hfil\penalty50\hskip1.5em\hbox{}\nobreak\hfil
+  \hbox{\small(Lean: \code{#1}~\code{#2})}\parfillskip=0pt\finalhyphendemerits=0\par}}
+
+% Board notation
+\newcommand{\B}{\mathrm{B}}
+\newcommand{\W}{\mathrm{W}}
+\newcommand{\col}[1]{[#1]}
+\newcommand{\eps}{\varepsilon}
+\newcommand{\WWin}{\mathrm{WWin}}
+\newcommand{\Four}{\mathrm{Four}}
+\newcommand{\Live}{\mathrm{Live}}
+\newcommand{\Free}{\mathrm{Free}}
+\newcommand{\Cone}{\mathrm{Cone}}
+\newcommand{\Allowed}{\mathrm{Allowed}}
+\newcommand{\Stretch}{\mathrm{stretch}}
+\newcommand{\down}{\mathrm{down}}
+\newcommand{\play}{\mathrm{play}}
+\newcommand{\holes}{\mathrm{holes}}
+\newcommand{\need}{\mathrm{need}}
+
+\newcommand{\takeaway}[1]{%
+  \par\smallskip\noindent\colorbox{softbg}{\parbox{\dimexpr\linewidth-2\fboxsep\relax}{\vspace{2pt}#1\vspace{2pt}}}\par\smallskip}
+
+% Stones for TikZ boards
+\tikzset{
+  bst/.style={circle,fill=stoneB,draw=black,inner sep=0pt,minimum size=4.6mm},
+  wst/.style={circle,fill=white,draw=black,thick,inner sep=0pt,minimum size=4.6mm},
+  cellbox/.style={draw=gridgray,thin},
+}
+
+% Lean statements typed with TeX escapes (for use inside tables and other arguments)
+\newcommand{\lst}[1]{{\upshape\frenchspacing\texttt{\small #1}}}
+
+% ===== board figures =====
+% One unit per cell; the centre of cell (c,r) (1-based column c, row r) is at (c-0.5, r-0.5).
+\tikzset{
+  c4cell/.style={draw=gridgray, line width=0.4pt},
+  c4frame/.style={draw=black, line width=0.8pt},
+  c4black/.style={fill=stoneB},
+  c4white/.style={fill=white, draw=black, line width=0.75pt},
+  c4bfut/.style={fill=black!28},
+  c4wfut/.style={fill=white, draw=black!60, densely dashed, line width=0.6pt},
+  c4ghost/.style={pattern=north east lines, pattern color=black!80, draw=black, line width=0.5pt},
+  c4wghost/.style={pattern=north east lines, pattern color=black!35, draw=black!60, line width=0.5pt},
+  c4win/.style={draw=accent, line width=3.2pt, opacity=0.55, line cap=round},
+  c4loss/.style={draw=warn, line width=1.3pt, densely dotted, line cap=round},
+  c4stop/.style={draw=warn, line width=2pt},
+  c4mark/.style={draw=gold, line width=1.3pt},
+  c4lab/.style={font=\scriptsize, text=black!65},
+}
+\newcommand{\cfboard}[2]{%
+  \draw[c4cell] (0,0) grid (#1,#2);
+  \draw[c4frame] (0,0) rectangle (#1,#2);
+  \foreach \cfc in {1,...,#1} \node[c4lab] at (\cfc-0.5,-0.33) {\cfc};
+  \foreach \cfr in {1,...,#2} \node[c4lab] at (-0.33,\cfr-0.5) {\cfr};}
+% a board without row labels (for tall boards drawn with elided rows)
+\newcommand{\cfboardnr}[2]{%
+  \draw[c4cell] (0,0) grid (#1,#2);
+  \draw[c4frame] (0,0) rectangle (#1,#2);
+  \foreach \cfc in {1,...,#1} \node[c4lab] at (\cfc-0.5,-0.33) {\cfc};}
+\newcommand{\stB}[2]{\path[c4black] ({#1-0.5},{#2-0.5}) circle (0.37);}
+\newcommand{\stW}[2]{\path[c4white] ({#1-0.5},{#2-0.5}) circle (0.355);}
+\newcommand{\ftB}[2]{\path[c4bfut] ({#1-0.5},{#2-0.5}) circle (0.37);}
+\newcommand{\ftW}[2]{\path[c4wfut] ({#1-0.5},{#2-0.5}) circle (0.34);}
+\newcommand{\ghB}[2]{\path[c4ghost] ({#1-0.5},{#2-0.5}) circle (0.36);}
+\newcommand{\ghW}[2]{\path[c4wghost] ({#1-0.5},{#2-0.5}) circle (0.36);}
+\newcommand{\stopat}[2]{\draw[c4stop] ({#1-0.94},#2) -- ({#1-0.06},#2);}
+\newcommand{\winline}[4]{\draw[c4win] ({#1-0.5},{#2-0.5}) -- ({#3-0.5},{#4-0.5});}
+\newcommand{\lossline}[4]{\draw[c4loss] ({#1-0.5},{#2-0.5}) -- ({#3-0.5},{#4-0.5});}
+\newcommand{\cellmark}[2]{\draw[c4mark] ({#1-0.92},{#2-0.92}) rectangle ({#1-0.08},{#2-0.08});}
+\newcommand{\thr}[2]{\draw[accent,line width=1.3pt] ({#1-0.5},{#2-0.5}) circle (0.36);\fill[accent] ({#1-0.5},{#2-0.5}) circle (0.09);}
+\newcommand{\pw}[2]{\path[c4wfut] ({#1-0.5},{#2-0.5}) circle (0.30);}
+\newcommand{\cellfill}[3]{\fill[#3] ({#1-1},{#2-1}) rectangle (#1,#2);}
+% text label in a cell
+\newcommand{\cellnote}[3]{\node[font=\scriptsize] at ({#1-0.5},{#2-0.5}) {#3};}
+% completion of b by plan k
+\newcommand{\cpl}[2]{#1^{\uparrow #2}}
+% move strings and positions
+\newcommand{\mv}[1]{\textsf{#1}}
+\newcommand{\BWin}{\mathrm{BWin}}
+\newcommand{\WinFor}{\mathrm{WinFor}}
+\newcommand{\Won}{\mathrm{Won}}
+\numberwithin{figure}{section}
+\numberwithin{table}{section}
+\title{\vspace{-10mm}\textbf{七列四子棋：所有偶数高度先手必胜}\\[6pt]
+\large 支撑下移、可重复的块与中柱成对的 Lean~4 证明}
+\author{\normalsize GPT \ \& \ Claude \ \& \ Gemini}
+\date{\normalsize 2026 年 12 月}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent
+我们证明，在 $7$ 列、任意偶数高度 $H=2m\ge6$ 的重力四子棋棋盘上，先手从空棋盘起必胜。高度 $6$ 是标准棋盘，它的结论由 Allen 与 Allis 在 1988 年得到；据我们所知，高度 $12$ 以上此前没有结果。全部结论都在 Lean~4 内核中无条件证明。
+
+先手的策略从守住中柱开始：他首着下中柱，后手跟着下，他就继续下。于是空棋盘归结为两类局面：中柱有奇数 $n$ 颗棋子时后手离开中柱，或者中柱下满。每一类局面各有一份写明的策略，存成一张有限的局面图，称为证书。
+
+有限的图能管住无穷多个高度，靠四件事。第一，先手封住一列以后，后手在这列每下一颗，先手就压在上面，这一列往上只剩一种花纹。第二，支撑下移引理说明，后手的非竖直四连里必有一颗棋子的正下方不是先手的棋子；这样的格子只有有限多个，与高度无关。第三，中柱很高时，模型棋盘里的四行代表真棋盘上的 $4,6,8,\dots$ 行，在模型上检查一次，结论对每个高度成立。第四，后手回到中柱时先手压在上面，中柱多了两颗棋子而别处不变，得到的局面属于同一族，由此可以对中柱的余量归纳。先手取胜的收尾大多不需要进攻：他在一个奇数行上留着威胁，处处在上面应，等后手无棋可走。
+
+全部策略写成 $61$ 份证书，共 $13{,}328{,}084$ 个局面。证书由 Lean 写成的检查器在内核中逐个核对（\code{decide +kernel}），检查器的正确性是定理。证明不使用 Mathlib，没有 \code{sorry}、\code{native_decide} 或自定义公理，只依赖 \code{propext}、\code{Classical.choice} 与 \code{Quot.sound}。
+
+\medskip
+\noindent\textbf{关键词：}重力四子棋；必胜策略；支撑下移；可重复的块；归纳；有限证书；Lean~4。
+\end{abstract}
+
+\setcounter{tocdepth}{2}
+{\small\tableofcontents}
+\bigskip
+
+\section{引言}
+\label{sec:intro}
+
+\subsection{结果}
+
+重力四子棋在 $w$~列、$H$~行的棋盘上进行。双方轮流把一枚棋子投入一个未满的列，棋子落到该列最低的空格。谁先在横、竖或斜方向上连成四子就获胜，对局随即结束；如果棋盘下满时没有人连成四子，就是和棋。本文讨论 $w=7$，先手执黑，后手执白。
+
+\begin{theorem}[主定理]
+\label{thm:main}
+对每个 $m\ge3$，先手在空棋盘 $7\times 2m$ 上有必胜策略：无论后手怎样下，先手都能在后手之前连成四子。
+\lean{C4W7.Main.connect4_seven_even_win}
+\end{theorem}
+
+高度 $6$ 与 $8$ 单独写成两条定理。
+
+\begin{corollary}
+\label{cor:small}
+先手在标准棋盘 $7\times6$ 上必胜 \leanref{C4W7.BaseHeights.connect4_7x6_black_win}，在 $7\times8$ 上也必胜 \leanref{C4W7.BaseHeights.connect4_7x8_black_win}。
+\end{corollary}
+
+条件 $m\ge3$ 不能放宽：$7\times2$ 与 $7\times4$ 都是和棋（\cref{tab:values}）。奇数高度上情况不同，已经算出的 $7\times5$、$7\times7$ 与 $7\times9$ 都是和棋，本文不讨论它们。
+
+\begin{table}[!htbp]
+\centering
+\caption{七列空盘的博弈值。高度 $4$ 至 $8$ 见 Tromp 的表 \cite{tromp2026}，高度 $9$ 与 $10$ 见 Steininger 的表 \cite{steininger2026}，高度 $1$ 至 $6$ 另由我们复算（附录~\ref{app:recheck}）。偶数高度 $6$ 以上的一列由\cref{thm:main} 给出。}
+\label{tab:values}
+\small
+\begin{tabular}{@{}l c c c c c c c c c c c@{}}
+\toprule
+$H$ & $1$ & $2$ & $3$ & $4$ & $5$ & $6$ & $7$ & $8$ & $9$ & $10$ & 偶数 $\ge12$ \\
+\midrule
+结果 & 和 & 和 & 和 & 和 & 和 & 先手胜 & 和 & 先手胜 & 和 & 先手胜 & 先手胜 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+先手的策略有一个很短的开头，对所有偶数高度相同。他首着下中柱，即第~$4$~列。只要后手跟着下中柱，他就继续下中柱。后手一旦离开中柱，先手按中柱当时的高度应对；中柱有 $11$ 颗或更多棋子时，后手下第~$1$、$2$、$3$~列，先手依次应第~$5$、$2$、$6$~列，这一条对每个偶数高度 $H\ge12$ 都成立。完整的第一应列在\cref{tab:replies} 里。再往后，先手的策略是一张有限的图，本文的大部分篇幅用来说明为什么有限的图能管住所有高度。
+
+\subsection{背景}
+
+标准棋盘 $7\times6$ 的结论由 James~D.~Allen 与 Victor~Allis 在 1988 年得到 \cite{allen1989,allis1988}。Allis 的硕士论文给出了一套策略规则，其中的 \emph{claimeven} 是本文“在上面应”的来源：一方在对手下过的列里紧压其上，就能占到这一列的所有偶数行。他还说明了先手要的是奇数行上的威胁，后手要的是偶数行上的威胁，以及怎样把对手逼到无棋可走。Allis 把先手称为白方，与本文相反，因此本文提到文献时一律说“先手”“后手”。
+
+Tromp 用穷举搜索算出了许多棋盘的博弈值 \cite{tromp2008,tromp2026}：七列在高度 $4$、$5$、$7$ 上和棋，在高度 $6$、$8$ 上先手胜。Steininger 的求解器把七列推进到高度 $9$（和棋）与高度 $10$（先手胜）\cite{steininger2026}。这些都是固定棋盘上的计算，搜索量随高度迅速增长；本文的定理一次处理所有偶数高度，其中 $H\ge12$ 是新的结果。
+
+在更窄的棋盘上，所有高度都已经有答案。一到四列上双方在每个高度都有不败策略 \cite{narrow14,fourcol}；五列在任意有限高度上是和棋 \cite{c4w5}；六列的博弈值随高度变化，偶数高度 $H\ge4$ 是后手胜，奇数高度 $H\ge7$ 是先手胜 \cite{c4w6}。七列是标准棋盘的宽度，也是中柱两侧对称、每条非竖直线都经过中柱的最大宽度，这两点使先手守住中柱特别有效：六列上偶数高度的赢家是后手，七列上换成了先手。没有天花板的棋盘是另一回事：Yamaguchi 等人证明了左右与向上都无界的四子棋是和棋 \cite{yamaguchi2012}，随后证明了除宽 $2$、$6$、$11$ 之外，左右首尾相接的无顶圆柱棋盘都是和棋，并由此得到左右不相接的无顶条带在任意有限宽度上都是和棋，七列的无顶条带是其中之一 \cite{yamaguchi2014}。所以七列偶数高度上先手的胜利离不开天花板，它来自最后的等待：棋盘的格数有限，后手迟早要走坏棋。
+
+\subsection{证明的思路}
+\label{sec:idea}
+
+\paragraph{守住中柱。}用 $T_n$ 表示中柱有 $n$ 颗棋子、别处全空的局面。先手一直下中柱，后手的每一着或者也下中柱，或者下别的列。对局因此总会走到下面两类局面之一：
+\begin{itemize}[nosep]
+  \item 中柱有奇数 $n$ 颗棋子，$1\le n<H$，后手下了第~$w$~列，$w\ne4$；
+  \item 中柱已满，轮到先手。
+\end{itemize}
+棋盘左右对称，第一类只需看 $w=1,2,3$（\cref{sec:tower}）。余下的任务是对每个偶数 $H$ 与每个奇数 $n<H$ 给出先手的策略。
+
+\paragraph{在上面应。}先手封住一列以后，对手在这列每下一颗，他就紧接着压在上面，于是这一列往上只剩一种花纹。支撑下移引理说，压在先手棋子上的四颗白子如果连成一条非竖直线，那么它们脚下的四颗黑子早已连成四子。所以后手能用的线必须经过一颗没有这样垫着的白子，而这样的位置只有有限多个。这使一份有限的证书管住所有高度，条件是中柱的高度有界。中柱有 $1$、$3$、$5$、$7$、$9$ 颗棋子的局面用这个办法解决（\cref{sec:above,sec:exact}）。
+
+\paragraph{可重复的块。}中柱很高时，已知的棋子随 $H$ 增多。我们把棋盘分成三段：最下面六行，最上面四行，中间一段称为块。块里每一列都是黑白相间的，所以把块加长两行不改变任何一条线上的颜色。模型棋盘有 $14$ 行，块占四行；它代表所有 $H=14+2k$ 的棋盘，块在那里占 $4+2k$ 行。中柱只剩一格与中柱已满的局面用这个办法解决（\cref{sec:block}）。
+
+\paragraph{中柱成对。}中柱剩下的格数更多时，后手可以随时回到中柱。先手压上一颗，中柱多了两颗，别处不变。把新的两行并入块里，得到的仍是同一族里的局面，只是中柱的余量少了 $2$。所以可以对余量归纳（\cref{sec:pair}）。
+
+\paragraph{收尾。}四件事都只是防守。先手取胜靠的是两种收尾：在两列同时威胁连成四子；或者在一个奇数行上留着威胁，处处在上面应，直到后手只能走到威胁格的下面。证书的 $5{,}835{,}531$ 个终点局面里，$5{,}553{,}252$ 个属于后一种。
+
+\cref{fig:map} 是证明总图。
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw=primary!70,rounded corners=2pt,fill=softbg,inner sep=4pt,align=center,font=\footnotesize},
+  ok/.style={box,draw=accent!80,fill=accent!6},
+  ind/.style={box,draw=warn!80,fill=warn!6},
+  arr/.style={-{Stealth[length=2mm]},draw=black!55},
+  dep/.style={-{Stealth[length=2mm]},draw=warn!70,densely dashed}]
+\node[box] (E) at (0,0) {空棋盘 $7\times H$，$H$ 为偶数，$H\ge6$};
+\node[box] (T) at (0,-1.35) {先手守住中柱（\cref{prop:tower}）\\后手在中柱有奇数 $n$ 颗时离开，或中柱下满};
+\node[ok] (A) at (-5.45,-3.55) {$n\le 9$，或 $H\le12$\\逐格记录的证书\\\cref{sec:above,sec:exact}\\$12{,}674{,}992$};
+\node[ok] (B) at (-1.35,-3.55) {$n=H-1$，或中柱已满\\可重复的块\\\cref{sec:block}\\$270{,}853$};
+\node[ind] (C) at (2.55,-3.55) {$13\le n\le H-3$\\块与中柱成对\\\cref{sec:mid}\\$204{,}897$};
+\node[ind] (D) at (6.0,-3.55) {$n=11$\\中柱成对\\\cref{sec:eleven}\\$177{,}342$};
+\draw[arr] (E)--(T);
+\draw[arr] (T.south) -- ++(0,-0.25) -| (A.north);
+\draw[arr] (T.south) -- ++(0,-0.25) -| (B.north);
+\draw[arr] (T.south) -- ++(0,-0.25) -| (C.north);
+\draw[arr] (T.south) -- ++(0,-0.25) -| (D.north);
+\draw[dep] (D)--(C); \draw[dep] (C)--(B);
+\draw[dep] (D.south) -- ++(0,-0.35) -| ([xshift=-3mm]B.south);
+\draw[dep] ([xshift=-4mm]C.south) to[out=-80,in=-100,looseness=3.2] ([xshift=4mm]C.south);
+\end{tikzpicture}
+\caption{证明总图。$n$ 是中柱的棋子数，$w$ 是后手离开中柱时下的列。绿色框的结论直接由证书得到；红色框的结论还要用到箭头所指的先前证书，并对中柱的余量归纳。数字是各组证书的局面总数。}
+\label{fig:map}
+\end{figure}
+
+\subsection{机器检查的范围}
+
+主定理有无条件的 Lean~4 \cite{lean4} 证明，工具链是 \code{v4.34.0-rc2}，只用 Lean 核心库，不使用 Mathlib。证明共 $1{,}486$ 个模块：$59$ 个手写的模块，约 $26{,}900$ 行，给出规则、归约、检查器与检查器的正确性；$1{,}425$ 个由证书生成；另有 $2$ 个做最后的组装。每份证书都由内核直接计算检查器来核对（\code{decide +kernel}），没有任何证明使用 \code{sorry} 或 \code{native_decide}，也没有添加公理。\cref{sec:formal} 列出需要信任的定义、构建记录与核验方法。
+
+证书由程序搜索得到，但这些程序不必被信任：错误或缺失的条目会使内核里的检查失败。另有一组用 C++ 写成的检查器，与 Lean 部分不共用代码，独立核对了全部 $61$ 份证书（附录~\ref{app:recheck}）。
+
+本文正文负责解释证明；形式陈述是每个结果旁边标注的 Lean 定理。只在纸面上证明的有两条：\cref{lem:strategy} 说明形式化的胜负谓词与通常意义下的必胜策略一致，\cref{cor:time} 是一条推论，主定理不用它。
+
+\subsection{约定}
+\label{sec:conventions}
+
+棋盘有 $7$ 列、$H$ 行。除非另外说明，$H$ 是偶数。先手执黑，后手执白，正文里常简称黑方、白方。列从左到右编号为 $1$ 到 $7$，行从下往上编号为 $1$ 到 $H$，格子 $(c,y)$ 是第~$c$~列第 $y$ 行；第~$4$~列称为中柱。Lean 的列号与行号从 $0$ 开始，所以本文的格子 $(c,y)$ 在 Lean 中是 \code{(c-1, y-1)}，本文的第~$1$、$2$、$3$~列是证书文件名里的“白 $0$”“白 $1$”“白 $2$”。中柱的棋子数 $n$ 在两边相同。
+
+着法串依次写出所下各列的列号，第一着属于黑方：$\mv{44424}$ 表示黑 $4$、白 $4$、黑 $4$、白 $2$、黑 $4$。同一列连下 $r$ 着时写作 $\mv{4}^{r}$。轮到谁走由棋子总数决定，偶数时轮到黑方。
+
+横线与两个方向的斜线合称\emph{非竖直线}。一条非竖直的四格线占据相邻的四列，而七列中任何相邻的四列都含有第~$4$~列，所以每条非竖直线都经过中柱。这一事实下面要反复用到。
+
+\subsection{结构}
+
+\cref{sec:rules} 给出规则与形式陈述，\cref{sec:tower} 把空棋盘归结为中柱的局面。\cref{sec:above} 建立在上面应的理论，它是全文的基础。\cref{sec:exact} 用逐格记录的证书处理中柱较矮的局面和 $H\le12$ 的棋盘。\cref{sec:block} 引入可重复的块，\cref{sec:pair} 处理中柱成对，\cref{sec:assembly} 组装出主定理。\cref{sec:formal} 介绍形式化，\cref{sec:open} 给出推论与开放问题。附录依次是证书编码、块的几个较长的证明、证书清单、Lean 声明索引与独立复算。
+
+\section{规则与形式陈述}
+\label{sec:rules}
+
+本节给出定理所涉及的定义。它们是形式化中需要信任的部分（\cref{sec:tcb}），所以按 Lean 中的原样、用数学记号写出。
+
+\subsection{棋盘与着法}
+
+局面 $b$ 给每一列 $c\in\{1,\dots,7\}$ 指定一个有限序列 $b(c)$，自下而上列出这一列的棋子，每颗是黑（$\B$）或白（$\W$）。空棋盘的七个序列都是空的。用 $|b(c)|$ 表示这一列的棋子数。棋盘的高度 $H$ 不是局面的一部分，它作为参数出现在下面每个定义里。
+\begin{itemize}[nosep]
+  \item 第~$c$~列\emph{可下}，指 $|b(c)|<H$；棋盘\emph{已满}，指每列都有 $|b(c)|=H$。
+  \item $\play(b,c,p)$ 在序列 $b(c)$ 的末尾加上一颗 $p$ 方的棋子，其余各列不变。
+  \item 棋子总数为偶数时轮到黑方，为奇数时轮到白方。
+\end{itemize}
+格子 $(c,y)$ 的内容是序列 $b(c)$ 的第 $y$ 项，$1\le c\le7$，$1\le y\le H$；序列没有这一项时格子是空的。\leanref{C4W7.Board, C4W7.Legal, C4W7.play, C4W7.toMove}
+
+\subsection{四连}
+
+$p$ 方有\emph{四连}，记作 $\Four_H(b,p)$，指存在起点 $(x,y)$ 与方向 $(d_x,d_y)\in\{(0,1),(1,0),(1,1),(1,-1)\}$，使四个格子 $(x+id_x,\ y+id_y)$，$i=0,1,2,3$，都在棋盘 $\{1,\dots,7\}\times\{1,\dots,H\}$ 内，并且都是 $p$ 方的棋子。坐标是整数，不绕回，所以横线与斜线不会从第~$7$~列接到第~$1$~列，天花板以上的格子也不参与四连。\leanref{C4W7.HasFour}
+
+\subsection{必胜}
+
+“$p$ 方在 $k$ 着之内必胜”$\WinFor_H(p,k,b)$ 对 $k$ 递归定义，$\bar p$ 是 $p$ 的对手：
+\begin{itemize}
+  \item $\WinFor_H(p,0,b)$：$p$ 有四连，$\bar p$ 没有。
+  \item $\WinFor_H(p,k+1,b)$：$\bar p$ 没有四连，并且，或者 $p$ 已有四连，或者棋盘未满而下面一条成立：
+  \begin{itemize}[nosep]
+    \item 轮到 $p$ 时，存在可下的列 $c$，使 $\WinFor_H(p,k,\play(b,c,p))$；
+    \item 轮到 $\bar p$ 时，对每个可下的列 $c$ 都有 $\WinFor_H(p,k,\play(b,c,\bar p))$。
+  \end{itemize}
+\end{itemize}
+\lean{C4W7.WinFor}
+
+用 $\Won_H(b)$ 表示存在 $k$ 使 $\WinFor_H(\B,k,b)$ 成立，即黑方必胜 \leanref{C4W7.Won}。这个定义有三点值得注意。第一，对手有四连的局面永远不算必胜。第二，下满而没有四连的局面也不算，所以和棋不是任何一方的胜利。第三，每一着之后都要求对手没有四连，所以胜利必须在对手连成四子之前到来。
+
+\begin{lemma}
+\label{lem:bound}
+若 $k\le k'$ 且 $\WinFor_H(p,k,b)$，则 $\WinFor_H(p,k',b)$。若 $\WinFor_H(p,k,b)$ 对某个 $k$ 成立，而每列的棋子数不超过 $H$，则它对 $k=7H-|b|$ 成立，其中 $|b|$ 是棋子总数。
+\leanref{C4W7.WinFor.mono, C4W7.winFor_bound}
+\end{lemma}
+
+\begin{proof}
+第一条对 $k$ 归纳。第二条也对 $k$ 归纳：每一着使空格减少一个，而未分胜负的局面至少还有一个空格。
+\end{proof}
+
+所以在空棋盘上，$\Won_H$ 与 $\WinFor_H(\B,7H,\cdot)$ 是同一回事 \leanref{C4W7.won_empty_iff_winFor_full}，主定理在 Lean 中写作
+\begin{center}
+\small
+\begin{tabular}{@{}l@{}}
+\lst{theorem C4W7.Main.connect4\_seven\_even\_win (m : Nat) (hm : 3 <= m) :}\\
+\lst{\ \ \ \ WinFor (2 * m) .black (7 * (2 * m)) emptyBoard}
+\end{tabular}
+\end{center}
+
+\begin{lemma}[策略解释]
+\label{lem:strategy}
+设 $b$ 是从空棋盘出发可以到达的局面，双方都没有四连。$\Won_H(b)$ 成立，当且仅当黑方从 $b$ 出发有一个策略，使得无论白方怎样下，对局都在黑方连成四子、而白方没有四子时结束。
+\end{lemma}
+
+\begin{proof}
+设 $\WinFor_H(\B,k,b)$ 成立。按定义逐层展开就得到策略：轮到黑方时取存在的那一列，轮到白方时对每一列都有后续。每走一着 $k$ 减少 $1$，最迟在 $k=0$ 时黑方已有四连；沿途白方没有四连，棋盘未满。反过来，博弈树有限，对空格数归纳：若黑方的策略从 $b$ 出发必胜，则 $b$ 未满；轮到黑方时策略给出的一着之后仍是必胜的局面，轮到白方时每一着之后都是，由归纳假设与\cref{lem:bound} 取统一的 $k$，定义中的条件成立。
+\end{proof}
+
+形式陈述只用 $\WinFor$，\cref{lem:strategy} 仅在纸面上证明。
+
+\subsection{镜像}
+
+把第~$c$~列与第~$8-c$~列对调得到局面的镜像 $\bar b$。四连在镜像下变成四连，轮到谁走也不变，所以 $\Won_H(b)$ 与 $\Won_H(\bar b)$ 等价 \leanref{C4W7.won_mirrorBoard}。中柱在镜像下不动。
+
+\section{守住中柱}
+\label{sec:tower}
+
+用 $T_n$ 表示中柱有 $n$ 颗棋子、别处全空的局面，棋子自下而上是黑、白、黑、白……\leanref{C4W7.towerPos} 本节把主定理归结为 $T_n$ 附近的局面。
+
+\begin{proposition}[归约到中柱]
+\label{prop:tower}
+设 $m\ge3$，$H=2m$，并且
+\begin{enumerate}[label=(\roman*),nosep]
+  \item 对每个奇数 $n$，$1\le n<H$，以及每个 $w\in\{1,2,3\}$，局面 $\play(T_n,w,\W)$ 是黑方必胜；
+  \item $T_H$ 是黑方必胜。
+\end{enumerate}
+则黑方在空棋盘 $7\times H$ 上必胜。
+\lean{C4W7.seven_even_win_of_all_odd_towers}
+\end{proposition}
+
+\begin{proof}
+对偶数 $n$ 从 $H$ 往下归纳，证明 $\Won_H(T_n)$。$n=H$ 就是 (ii)。设 $n<H$ 为偶数，$\Won_H(T_{n+2})$ 已经成立。在 $T_n$ 上轮到黑方，他下中柱，得到 $T_{n+1}$，轮到白方。白方下第~$1$、$2$、$3$~列时用 (i)；下第~$5$、$6$、$7$~列时用 (i) 的镜像；下中柱时得到 $T_{n+2}$，用归纳假设。中柱上黑白相间，别处无子，所以沿途白方没有四连。取 $n=0$ 即得结论。
+\end{proof}
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}[scale=0.42]
+\cfboard{7}{8}
+\stB{4}{1}\stW{4}{2}\stB{4}{3}\stW{4}{4}\stB{4}{5}\pw{1}{1}\pw{2}{1}\pw{3}{1}
+\end{tikzpicture}\hspace{16mm}
+\begin{tikzpicture}[scale=0.42]
+\cfboard{7}{8}
+\stB{4}{1}\stW{4}{2}\stB{4}{3}\stW{4}{4}\stB{4}{5}\stW{4}{6}\stB{4}{7}\stW{4}{8}
+\end{tikzpicture}
+\caption{守住中柱，以 $H=8$ 为例。左：中柱有 $n=5$ 颗棋子时，白方离开中柱的三种走法（虚线圈），第~$5$、$6$、$7$~列与它们对称。右：中柱下满，轮到黑方。}
+\label{fig:tower}
+\end{figure}
+
+于是只剩下 (i) 与 (ii)，它们是无穷多个局面：每个偶数 $H$ 有 $3H/2+1$ 个。\cref{tab:cover} 列出每个局面由哪一组结论负责。中柱较矮时，一份证书管住所有够高的棋盘；$H\le12$ 时有些局面用只管一种高度的证书；中柱较高时用\cref{sec:block,sec:pair} 的办法。
+
+\begin{table}[!htbp]
+\centering
+\caption{每个 $(H,n)$ 由哪里负责。“表内”指\cref{prop:low,prop:fixed} 的证书，前者管住所有够高的偶数高度，后者各管一种高度；$n<H$ 的每一格都含 $w=1,2,3$ 三份证书。}
+\label{tab:cover}
+\footnotesize
+\setlength{\tabcolsep}{4.2pt}
+\begin{tabular}{@{}l c c c c c c c c@{}}
+\toprule
+$H$ & $n=1,3$ & $5$ & $7$ & $9$ & $11$ & $13\le n\le H-3$ & $n=H-1\ge13$ & 中柱满 \\
+\midrule
+$6$ & \cref{prop:fixed} & \cref{prop:fixed} & & & & & & \cref{prop:fixed} \\
+$8$ & \cref{prop:low} & \cref{prop:fixed} & \cref{prop:fixed} & & & & & \cref{prop:fixed} \\
+$10$ & \cref{prop:low} & \cref{prop:low} & \cref{prop:fixed} & \cref{prop:fixed} & & & & \cref{prop:fixed} \\
+$12$ & \cref{prop:low} & \cref{prop:low} & \cref{prop:low} & \cref{prop:low} & \cref{prop:fixed} & & & \cref{prop:fixed} \\
+$14$ & \cref{prop:low} & \cref{prop:low} & \cref{prop:low} & \cref{prop:low} & \cref{thm:eleven} & & \cref{thm:oneleft} & \cref{thm:oneleft} \\
+$\ge16$ & \cref{prop:low} & \cref{prop:low} & \cref{prop:low} & \cref{prop:low} & \cref{thm:eleven} & \cref{thm:mid} & \cref{thm:oneleft} & \cref{thm:oneleft} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+中柱一旦归黑白相间，双方在中柱上的归属就定了：黑方占奇数行，白方占偶数行。每条非竖直线都经过中柱，所以白方的每条非竖直四连在中柱上的那一格必在偶数行，黑方的必在奇数行，直到有人改变中柱上的先后。先手要的威胁格也在奇数行，这是\cref{sec:above} 要说明的。
+
+\section{在上面应：一份策略管住所有高度}
+\label{sec:above}
+
+黑方的策略要对付无穷多个高度，而一份证书只能写下有限多个局面。本节说明这两件事怎样合得上。
+
+办法只有一句话：黑方决定\emph{封住}一列以后，白方在这列每下一颗，黑方就紧接着压在上面。于是这列在已知部分以上只剩一种花纹，一颗白、一颗黑，隔一格一换；棋盘再高，也只是把同样的花纹接着画下去。本节把这句话变成可以检查的结论。\cref{sec:columns} 列出一列可能处在的四种状态。\cref{sec:shift} 回顾前几篇的支撑下移引理：白方的非竖直四连里必有一颗白子，它的正下方不是黑子。\cref{sec:finite} 由此说明，要防的线只有有限多条，而且与高度无关。\cref{sec:double,sec:wait,sec:wait2} 给出黑方可以直接宣布获胜的三种局面，其中最重要的一种是\emph{等待}：黑方处处在上面应，等白方无棋可走。\cref{sec:graph} 把这些局面连成一张有限的图，并证明图中每个局面在所有够高的偶数棋盘上都是黑方必胜。
+
+\paragraph{贯穿全节的例子。}本节的例子取自同一份证书。中柱有三颗棋子时，白方离开中柱去下第~$2$~列，黑方回到第~$4$~列，得到着法串 $\mv{44424}$ 之后的局面，轮到白方。这份证书存有 $3{,}312$ 个局面，管住所有偶数高度 $H\ge 8$。
+
+\paragraph{约定。}除非另外说明，本节讨论的局面都轮到白方走，双方都还没有四连。编号与着法串的写法见\cref{sec:conventions}。
+
+\subsection{列的四种状态}
+\label{sec:columns}
+
+把局面分成两部分。第~$c$~列最下面的 $n_c$ 颗棋子逐颗已知，$n_c$ 称为这一列的\emph{已知高度}；$H-n_c$ 是它的\emph{余量}。余量为奇数的列叫\emph{奇列}，余量为偶数的列叫\emph{偶列}。因为 $H$ 是偶数，奇列就是 $n_c$ 为奇数的列。
+
+\begin{definition}[局面模式]
+\label{def:pattern}
+一个\emph{局面模式}由各列的已知部分和各列的状态组成。状态有四种，它规定第 $n_c$ 行以上的棋子自下而上是什么：
+\begin{enumerate}[label=(\roman*)]
+  \item \emph{开}：没有棋子。双方都可以在这列自由落子。
+  \item \emph{封}：若干对“白、黑”，也可以一对都没有。从现在起，白方在这列每下一颗，黑方就压在上面。
+  \item \emph{用尽}：只用于奇列。白、黑、白、黑……一直到顶，最后一格是白子。
+  \item \emph{翻转}：只用于奇列。若干对“白、黑”，接着一颗黑子，再接若干对“白、黑”。中间那颗单独的黑子称为\emph{余手}。
+\end{enumerate}
+真棋盘上的一个局面轮到白方走，各列的已知部分与模式相同，已知部分以上合乎所标的状态，就说它\emph{符合}这个模式。
+\lean{C4W7.Check5Sound.Matches5}
+\end{definition}
+
+一个模式里不出现 $H$，所以同一个模式在每个高度上都有局面符合它。
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}[scale=0.5]
+\node[c4lab] at (-0.38,0.5) {1};\node[c4lab] at (-0.38,1.5) {2};\node[c4lab] at (-0.38,2.5) {3};\node[c4lab] at (-0.38,3.5) {4};\node[c4lab] at (-0.38,4.5) {5};\node[c4lab] at (-0.38,5.5) {6};\node[c4lab] at (-0.38,6.5) {7};\node[c4lab] at (-0.38,7.5) {8};\begin{scope}[shift={(0,0)}]
+\draw[c4cell] (0,0) grid (1,8);\draw[c4frame] (0,0) rectangle (1,8);\ftW{1}{1}\ftB{1}{2}\ftW{1}{3}\ftB{1}{4}\end{scope}
+\begin{scope}[shift={(4.9,0)}]
+\fill[gridgray!45] (0,0) rectangle (1,3);\draw[c4cell] (0,0) grid (1,8);\draw[c4frame] (0,0) rectangle (1,8);\stW{1}{1}\stB{1}{2}\stW{1}{3}\ftW{1}{4}\ftB{1}{5}\end{scope}
+\begin{scope}[shift={(9.8,0)}]
+\fill[gridgray!45] (0,0) rectangle (1,3);\draw[c4cell] (0,0) grid (1,8);\draw[c4frame] (0,0) rectangle (1,8);\stW{1}{1}\stB{1}{2}\stW{1}{3}\ftW{1}{4}\ftB{1}{5}\ftW{1}{6}\ftB{1}{7}\ftW{1}{8}\end{scope}
+\begin{scope}[shift={(14.700000000000001,0)}]
+\fill[gridgray!45] (0,0) rectangle (1,3);\draw[c4cell] (0,0) grid (1,8);\draw[c4frame] (0,0) rectangle (1,8);\stW{1}{1}\stB{1}{2}\stW{1}{3}\ftW{1}{4}\ftB{1}{5}\ftB{1}{6}\cellmark{1}{6}\end{scope}
+\begin{scope}[shift={(19.6,0)}]
+\fill[gridgray!45] (0,0) rectangle (1,1);\draw[c4cell] (0,0) grid (1,8);\draw[c4frame] (0,0) rectangle (1,8);\stW{1}{1}\thr{1}{3}\end{scope}
+\node[font=\footnotesize,anchor=north,align=center] at (0.5,-0.25) {(a) 封，偶列};
+\node[font=\footnotesize,anchor=north,align=center] at (5.4,-0.25) {(b) 封，奇列};
+\node[font=\footnotesize,anchor=north,align=center] at (10.3,-0.25) {(c) 用尽};
+\node[font=\footnotesize,anchor=north,align=center] at (15.200000000000001,-0.25) {(d) 翻转};
+\node[font=\footnotesize,anchor=north,align=center] at (20.1,-0.25) {(e) 冻结};
+\end{tikzpicture}
+\caption{列的状态，高度 $H=8$，棋子取自 $\mv{444243221}$ 之后的局面。灰底是已知部分，浅色子是在上面应的过程中落下的。(a) 偶列：最后一格归黑方，白方用不尽。(b) 奇列：封住以后走过一对，还剩三格。(c) 白方拿走了奇列的最后一格，黑方无处可压。(d) 黑方在奇列里下了一颗余手（金框），剩下的格数变成偶数，以后照旧在上面应。(e) 第~$3$~列第 $3$ 行是黑方的威胁格（绿圈），白方下到它的下面就输，这一列被冻结（\cref{sec:wait}）。}
+\label{fig:columns}
+\end{figure}
+
+四种状态的来历可以从\cref{fig:columns} 看出。在偶列里，白方下一颗，黑方压一颗，最后一格总归黑方。在奇列里，最后一格归白方；白方一旦拿走它，黑方无处可压，得到一手自由的棋。黑方把这一手下在另一条奇列里，那一列剩下的格数就变成偶数，以后又可以一直在上面应。用尽与翻转记录的正是这一次交换。
+
+\begin{lemma}
+\label{lem:alternate}
+在封、用尽或翻转的列里：
+\begin{enumerate}[label=(\roman*),nosep]
+  \item 第 $n_c$ 行以上没有上下相邻的两颗白子；
+  \item 第 $n_c+2$ 行及以上的每颗白子，正下方都是黑子；
+  \item 若该列是封或用尽，第 $n_c$ 行以上的白子只在第 $n_c+1,\ n_c+3,\ n_c+5,\dots$ 行。
+\end{enumerate}
+\leanref{C4W7.ShiftRule.claimeven_cell_covered, C4W7.ShiftRule.flipped_cell_covered}
+\end{lemma}
+
+\begin{proof}
+已知部分以上的白子，要么是一对“白、黑”中下面的那颗，要么是用尽的列里的最后一颗。它的正下方或者是已知部分的最高一格，或者是上一对的黑子，或者是余手。只有第一种情形可能不是黑子，这时它在第 $n_c+1$ 行。这就是 (i) 与 (ii)。没有余手时，白子与黑子从第 $n_c+1$ 行起严格交替，这就是 (iii)。
+\end{proof}
+
+\subsection{支撑下移}
+\label{sec:shift}
+
+\begin{definition}
+\label{def:covered}
+白子 $(c,y)$ 如果在第 $1$ 行，或者正下方 $(c,y-1)$ 也是白子，就称为\emph{例外子}。不是例外子的白子都压在黑子上，说它\emph{有支撑}。
+\end{definition}
+
+\begin{lemma}[支撑下移，{\cite[引理 1]{narrow14}}]
+\label{thm:shift}
+如果白方有一条非竖直的四连，四颗白子都有支撑，那么黑方也有一条四连，它就是这条线向下平移一行。
+\lean{C4W7.ShiftRule.shiftRule_flat}
+\end{lemma}
+
+\begin{proof}
+把横线或斜线的四个格子各向下移一行，得到的仍是同一方向上相邻的四格。四颗白子都有支撑，说的就是这四格上全是黑子。
+\end{proof}
+
+\begin{corollary}
+\label{cor:uncovered}
+只要黑方还没有四连，白方的每条非竖直四连都含有一颗例外子。
+\end{corollary}
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}[scale=0.48]
+\cfboard{7}{8}
+\stW{2}{1}\stB{2}{2}\stW{3}{1}\stW{3}{2}\stB{3}{3}\ftW{3}{4}\ftB{3}{5}\ftW{3}{6}\stB{4}{1}\stW{4}{2}\stB{4}{3}\stB{4}{4}\stW{4}{5}\stB{5}{1}\ftW{5}{2}\ftB{5}{3}\ftW{5}{4}\ftW{6}{1}\ftB{6}{2}\ftW{6}{3}\lossline{3}{6}{6}{3}\winline{3}{5}{6}{2}
+\end{tikzpicture}
+\caption{支撑下移（\cref{thm:shift}），高度 $H=8$。实心子是着法 $\mv{44424323345}$ 之后的局面，它是例子证书里的一片叶子；浅色子是此后黑方在上面应时出现的。红色虚线是白方想要的斜线 $(3,6),(4,5),(5,4),(6,3)$，四颗白子的正下方都是黑子，这四颗黑子就是绿色的四连 $(3,5),(4,4),(5,3),(6,2)$。每颗黑子都比压在它上面的白子先落下，所以黑方先连成四子。}
+\label{fig:shift}
+\end{figure}
+
+由于重力，托底的四颗黑子都比压在上面的白子先落下，所以黑方的四连总是先完成，对局等不到白方的那条线。这条引理从一至四列的论文起就在用，五列论文简称为下移 \cite{narrow14,c4w5}，在那里它帮助守方守和；在这里，求胜的一方靠它挡住对手。它与棋盘的高度无关，对任意高的线都成立，这正是有限的证书能够管住所有高度的原因。
+
+\subsection{有限多个格子决定所有高度}
+\label{sec:finite}
+
+由\cref{cor:uncovered}，要防白方，只需盯住可能出现例外子的格子。下面把它们列出来。
+
+给定一个局面模式。用 $P$ 表示\emph{白方可占的格子}：已知部分的白子；封或用尽的列里第 $n_c+1,\ n_c+3,\dots$ 行；翻转的列里第 $n_c$ 行以上的全部格子。用 $N$ 表示\emph{例外集}，它由 $P$ 中的两部分格子组成：已知部分里例外子所在的格子；以及\emph{潜在例外格}，即满足“$n_c=0$ 或 $(c,n_c)$ 是白子”的格子 $(c,n_c+1)$。由\cref{lem:alternate}，符合模式的局面里，白子都在 $P$ 中，例外子都在 $N$ 中。每一列的 $N$ 都不高于第 $n_c+1$ 行，所以 $N$ 是有限集，也不随 $H$ 改变。
+
+\begin{proposition}[有限检查]
+\label{prop:finite}
+设黑方没有四连，白子都在 $P$ 中，并且
+\begin{enumerate}[label=(\roman*),nosep]
+  \item 没有非竖直的四格线既含于 $P$ 又经过 $N$；
+  \item 已知部分没有白方的竖直四连，也没有一列以三颗白子收顶而 $(c,n_c+1)\in P$。
+\end{enumerate}
+则白方没有四连。
+\lean{C4W7.Check5Sound.no_white_four_of_bitpar}
+\end{proposition}
+
+\begin{proof}
+由\cref{cor:uncovered}，白方的非竖直四连含有一颗例外子，它在 $N$ 中，而整条线在 $P$ 中，与 (i) 矛盾。已知部分以上没有相邻的两颗白子，所以竖直四连至多有一格在第 $n_c$ 行以上，它要么全在已知部分，要么由已知部分顶上的三颗白子加上 $(c,n_c+1)$ 组成，与 (ii) 矛盾。
+\end{proof}
+
+经过 $N$ 的线不会高过第 $\max_c n_c+4$ 行。所以 (i) 与 (ii) 只看棋盘最下面的几行，检查一次，结论对每个更高的棋盘都成立。
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}[scale=0.5]
+\cfboard{7}{8}
+\stB{1}{1}\stW{2}{1}\stB{2}{2}\stW{2}{3}\stW{3}{1}\stB{4}{1}\stW{4}{2}\stB{4}{3}\stB{4}{4}\thr{3}{3}
+\end{tikzpicture}\hspace{14mm}
+\begin{tikzpicture}[scale=0.5]
+\cfboard{7}{8}
+\stB{1}{1}\stW{2}{1}\stB{2}{2}\stW{2}{3}\stW{3}{1}\stB{4}{1}\stW{4}{2}\stB{4}{3}\stB{4}{4}\pw{1}{2}\pw{1}{4}\pw{1}{6}\pw{1}{8}\pw{2}{4}\pw{2}{6}\pw{2}{8}\pw{3}{2}\pw{4}{5}\pw{4}{7}\pw{5}{1}\pw{5}{3}\pw{5}{5}\pw{5}{7}\pw{6}{1}\pw{6}{3}\pw{6}{5}\pw{6}{7}\pw{7}{1}\pw{7}{3}\pw{7}{5}\pw{7}{7}\thr{3}{3}\cellmark{2}{1}\cellmark{2}{4}\cellmark{3}{1}\cellmark{3}{2}\cellmark{5}{1}\cellmark{6}{1}\cellmark{7}{1}\lossline{4}{5}{7}{5}\lossline{4}{7}{7}{7}
+\end{tikzpicture}
+\caption{有限检查（\cref{prop:finite}）。左图是着法 $\mv{444243221}$ 之后的局面，轮到白方。右图中虚线圈是白方今后可占的格子，金框是例外集的七个格子，绿圈是黑方的威胁格 $(3,3)$，红色虚线是白方可占的格子连成的四格线。第 $5$、$7$ 行的两条红线都不经过金框，正下方的第 $4$、$6$ 行是黑子，由支撑下移它们永远连不成。棋盘更高时，红线在第 $9,11,\dots$ 行重复出现，理由相同；金框一个也不会增加。}
+\label{fig:finite}
+\end{figure}
+
+\begin{example}
+\label{ex:finite}
+看着法 $\mv{444243221}$ 之后的局面（\cref{fig:finite} 左）。黑方有斜线上的三颗子 $(1,1)$、$(2,2)$、$(4,4)$，只差 $(3,3)$。设黑方封住所有的列。第~$3$~列里白方至多占到第 $2$ 行，因为他一下 $(3,2)$，黑方就下 $(3,3)$ 获胜。于是白方可占的格子是：第~$1$~列的偶数行，第~$2$~列的第 $1$、$3$ 行与第 $4,6,8,\dots$ 行，第~$3$~列的第 $1$、$2$ 行，第~$4$~列的第 $2$ 行与第 $5,7,9,\dots$ 行，第~$5$、$6$、$7$~列的奇数行。例外集共七格：
+\[
+  N=\{(2,1),\ (2,4),\ (3,1),\ (3,2),\ (5,1),\ (6,1),\ (7,1)\}.
+\]
+经过 $N$ 的非竖直线共十九条，每条都在第~$4$~列有一格。其中十三条的这一格在第 $1$、$3$、$4$、$6$ 行，那里归黑方。其余六条都经过 $(4,2)$，它们各自还有一格是 $(2,2)$、$(5,2)$、$(3,3)$ 或 $(6,4)$：前两格和最后一格归黑方，$(3,3)$ 白方占不到。所以没有一条线全在 $P$ 中，条件 (i) 成立。条件 (ii) 显然成立。
+\end{example}
+
+例子里还能看出支撑下移省下了什么。在高度 $H$ 上，白方可占的格子在第 $5,7,\dots,H-1$ 行各连成一条横线 $(4,y),(5,y),(6,y),(7,y)$，共有 $(H-4)/2$ 条，高度增加时条数没有上限。它们都不经过 $N$，所以一条也不用单独检查。
+
+\subsection{双威胁}
+\label{sec:double}
+
+\begin{definition}[威胁格]
+\label{def:threat}
+空格 $(c,y)$ 称为黑方的\emph{威胁格}，如果有一条四格线，除 $(c,y)$ 以外的三格都是已知部分里的黑子。
+\end{definition}
+
+黑方只要落子在自己的威胁格上，就连成四子。最直接的获胜局面是同时有两个这样的格子。
+
+\begin{proposition}[双威胁]
+\label{prop:double}
+轮到白方走。设白方没有四连，也没有一着能连成四子；又设有两条不同的列，黑方现在下在其中任何一列都能连成四子。则黑方必胜，最迟在自己的下一着。
+\lean{C4W7.double_threat_wins}
+\end{proposition}
+
+\begin{proof}
+白方的一着至多占住两列中的一列，黑方下另一列。
+\end{proof}
+
+例子证书里，着法 $\mv{444241615}$ 之后就是这样：黑方在底行有 $(4,1)$、$(5,1)$、$(6,1)$，两端 $(3,1)$ 与 $(7,1)$ 都是威胁格（\cref{fig:graph}）。
+
+\subsection{等待：威胁在奇列}
+\label{sec:wait}
+
+双威胁需要黑方主动进攻。更多的时候黑方不必再进攻：他处处在上面应，等白方把无害的着法走完。
+
+设 $(c,t)$ 是黑方的威胁格，第~$c$~列是开或封的列，$t-n_c$ 是正偶数。双方在这列一人一颗往上走，第 $t$ 行正好轮到黑方。所以白方一旦下到 $(c,t-1)$，黑方压在 $(c,t)$ 上就连成四子。这样的列称为在 $t$ 处\emph{冻结}：白方在这列只能占到第 $t-1$ 行，而且占到就输。奇列冻结时 $t$ 是奇数，白方永远用不尽这一列。冻结的奇列就是先手在奇数行上的威胁，Allis 分析标准棋盘时已经指出先手要的正是这种威胁 \cite{allis1988}。
+
+剩下的问题是黑方等不等得起。白方每用尽一条奇列，黑方就要在别处下一颗余手，而余手必须落在另一条奇列里，还不能让白方因此得到新的线。
+
+\begin{lemma}[余手的数目]
+\label{lem:count}
+设 $H$ 为偶数，轮到白方走。开或封的奇列恰有奇数条。
+\end{lemma}
+
+\begin{proof}
+棋盘共有 $7H$ 格，是偶数；轮到白方时棋子总数是奇数，所以空格总数是奇数。用尽的列没有空格；偶列与翻转的列里，已知部分以上的棋子数使剩下的空格为偶数；开或封的奇列剩下奇数个空格。所以最后一类列有奇数条。
+\end{proof}
+
+设所有开的列从现在起都封住。用 $F$ 表示冻结的奇列，$E$ 表示其余的开或封的奇列。此时 $P$ 按封的规则取，但冻结的列（奇列或偶列）只取到第 $t-1$ 行。取定一条列 $m\in F$，黑方从不在这里下余手，称它为\emph{锚}。由\cref{lem:count}，$E$ 与 $F\setminus\{m\}$ 合起来有偶数条列；白方每用尽一条，黑方用掉一条，所以余手在数目上总是够的。还要检查的只有线。对一条奇列 $f$，记 $U_f$ 为第~$f$~列第 $n_f$ 行以上的全部格子，也就是翻转以后白方在这列可占的格子。
+
+\begin{definition}[余手足够]
+\label{def:tempo}
+对列集 $E$、$G$ 与格子集 $P$，递归地定义 $(E,G,P)$ \emph{余手足够}：$E=\varnothing$；或者对每个 $w\in E$，都有一条列 $f\in(E\setminus\{w\})\cup G$，使得
+\begin{enumerate}[label=(\alph*),nosep]
+  \item 没有非竖直的四格线既含于 $P\cup U_f$ 又经过 $N$；
+  \item $(E\setminus\{w,f\},\ G\setminus\{f\},\ P\cup U_f)$ 余手足够。
+\end{enumerate}
+\leanref{C4W7.Check5Core.tempoCheck}
+\end{definition}
+
+这是一张很小的表：白方用尽 $w$，黑方查表得到 $f$。奇列至多七条，所以递归至多三层。
+
+\begin{theorem}[等待，威胁在奇列]
+\label{thm:wait}
+设局面符合一个模式，轮到白方走，双方都没有四连；$H$ 为偶数，冻结的列的威胁格都在棋盘内。设 $m\in F$，$P$ 满足\cref{prop:finite} 的条件 (i) 与 (ii)，并且 $(E,\,F\setminus\{m\},\,P)$ 余手足够。则黑方必胜。
+\lean{C4W7.Check5Sound.checkPlan5_mode0_sound}
+\end{theorem}
+
+\begin{proof}
+黑方这样走。白方下在第~$c$~列以后：
+\begin{enumerate}[label=(\arabic*),nosep]
+  \item 若第~$c$~列仍冻结在 $t$ 处，而白方下的是 $(c,t-1)$，黑方下 $(c,t)$，连成四子；
+  \item 否则，若第~$c$~列还有空格，黑方压在上面；
+  \item 否则白方刚用尽一条列 $w=c\in E$，黑方取\cref{def:tempo} 给出的 $f$，在第~$f$~列下一颗余手。
+\end{enumerate}
+在第 (3) 步之后，把 $w$ 改为用尽，$f$ 改为翻转，三个集合换成 $E\setminus\{w,f\}$、$G\setminus\{f\}$ 与 $P\cup U_f$。我们说明，每次轮到白方时下面几条保持成立：局面符合当前的模式，白子都在当前的 $P$ 中，当前的 $(E,G,P)$ 余手足够，$P$ 满足\cref{prop:finite} 的条件。
+
+\emph{着法都走得通。}偶列与翻转的列在轮到白方时剩下偶数个空格，白方下完以后黑方总有一格可压；冻结的列到不了顶。所以第 (3) 步只在白方用尽 $E$ 中的列时出现，这时 $E$ 非空，$f$ 存在。第~$f$~列不是 $w$，它还剩奇数个空格，余手有处可下，下完以后剩下偶数个。
+
+\emph{白方连不成四子。}白方落下的子都在 $P$ 中。余手只让白方在第~$f$~列多得到第 $n_f+2$ 行以上的格子，由\cref{lem:alternate} 这些格子上的白子都有支撑，所以 $N$ 不变；条件 (i) 由 (a) 保证，条件 (ii) 只涉及 $(f,n_f+1)$，它原来就在 $P$ 中。于是由\cref{prop:finite}，在黑方连成四子以前，白方没有四连。
+
+\emph{对局一定以黑方获胜结束。}锚列 $m$ 在轮到白方时总剩奇数个空格，所以棋盘不会下满，不会出现和棋。每一着都使空格减少，对局不能一直走下去，它只能停在黑方的四连上。
+\end{proof}
+
+证明的最后一段就是等待的意思：别的列都会走完，锚列不会；白方迟早要自己走到威胁格的下面。
+
+\begin{example}
+\label{ex:wait}
+仍看 $\mv{444243221}$ 之后的局面。各列的已知高度是 $1,3,1,4,0,0,0$，奇列是第~$1$、$2$、$3$~列。威胁格 $(3,3)$ 在第~$3$~列，$t-n_3=2$，所以 $F=\{3\}$，$E=\{1,2\}$，锚只能取第~$3$~列。余手表只有两行：白方用尽第~$1$~列，黑方就在第~$2$~列下余手；白方用尽第~$2$~列，黑方就在第~$1$~列下余手。条件 (a) 也容易看出：经过第~$1$ 或第~$2$~列的非竖直线都经过第~$3$ 与第~$4$~列，白方在第~$3$~列只有 $(3,1)$ 与 $(3,2)$，而经过这两格与第~$2$~列的线，在第~$2$ 或第~$4$~列上总有一颗已知的黑子。
+
+所以，在\emph{每个}偶数高度 $H\ge8$ 的棋盘上，这九颗棋子落下以后黑方已经必胜，此后的每一着都不必再计算。\cref{fig:wait} 画出了两种高度上白方抵抗最久的下法。两盘棋的结尾相同：白方只剩两着可走，下 $(3,2)$，黑方以 $(3,3)$ 连成斜线；下 $(7,3)$，黑方以 $(7,4)$ 连成第 $4$ 行。
+\end{example}
+
+\begin{figure}[!htbp]
+\centering
+\begin{subfigure}[b]{0.31\textwidth}\centering
+\begin{tikzpicture}[scale=0.44]
+\cfboard{7}{8}
+\stB{1}{1}\stW{2}{1}\stB{2}{2}\stW{2}{3}\stW{3}{1}\stB{4}{1}\stW{4}{2}\stB{4}{3}\stB{4}{4}\thr{3}{3}
+\end{tikzpicture}
+\caption{叶子}
+\end{subfigure}\hfill
+\begin{subfigure}[b]{0.31\textwidth}\centering
+\begin{tikzpicture}[scale=0.44]
+\cfboard{7}{8}
+\stB{1}{1}\ftW{1}{2}\ftB{1}{3}\ftW{1}{4}\ftB{1}{5}\ftW{1}{6}\ftB{1}{7}\ftW{1}{8}\stW{2}{1}\stB{2}{2}\stW{2}{3}\ftB{2}{4}\ftW{2}{5}\ftB{2}{6}\ftW{2}{7}\ftB{2}{8}\stW{3}{1}\stB{4}{1}\stW{4}{2}\stB{4}{3}\stB{4}{4}\ftW{4}{5}\ftB{4}{6}\ftW{4}{7}\ftB{4}{8}\ftW{5}{1}\ftB{5}{2}\ftW{5}{3}\ftB{5}{4}\ftW{5}{5}\ftB{5}{6}\ftW{5}{7}\ftB{5}{8}\ftW{6}{1}\ftB{6}{2}\ftW{6}{3}\ftB{6}{4}\ftW{6}{5}\ftB{6}{6}\ftW{6}{7}\ftB{6}{8}\ftW{7}{1}\ftB{7}{2}\cellmark{2}{4}\thr{3}{3}\thr{7}{4}
+\end{tikzpicture}
+\caption{$H=8$，最后局面}
+\end{subfigure}\hfill
+\begin{subfigure}[b]{0.31\textwidth}\centering
+\begin{tikzpicture}[scale=0.44]
+\cfboard{7}{12}
+\stB{1}{1}\ftW{1}{2}\ftB{1}{3}\ftW{1}{4}\ftB{1}{5}\ftW{1}{6}\ftB{1}{7}\ftW{1}{8}\ftB{1}{9}\ftW{1}{10}\ftB{1}{11}\ftW{1}{12}\stW{2}{1}\stB{2}{2}\stW{2}{3}\ftB{2}{4}\ftW{2}{5}\ftB{2}{6}\ftW{2}{7}\ftB{2}{8}\ftW{2}{9}\ftB{2}{10}\ftW{2}{11}\ftB{2}{12}\stW{3}{1}\stB{4}{1}\stW{4}{2}\stB{4}{3}\stB{4}{4}\ftW{4}{5}\ftB{4}{6}\ftW{4}{7}\ftB{4}{8}\ftW{4}{9}\ftB{4}{10}\ftW{4}{11}\ftB{4}{12}\ftW{5}{1}\ftB{5}{2}\ftW{5}{3}\ftB{5}{4}\ftW{5}{5}\ftB{5}{6}\ftW{5}{7}\ftB{5}{8}\ftW{5}{9}\ftB{5}{10}\ftW{5}{11}\ftB{5}{12}\ftW{6}{1}\ftB{6}{2}\ftW{6}{3}\ftB{6}{4}\ftW{6}{5}\ftB{6}{6}\ftW{6}{7}\ftB{6}{8}\ftW{6}{9}\ftB{6}{10}\ftW{6}{11}\ftB{6}{12}\ftW{7}{1}\ftB{7}{2}\cellmark{2}{4}\thr{3}{3}\thr{7}{4}
+\end{tikzpicture}
+\caption{$H=12$，最后局面}
+\end{subfigure}
+\caption{等待（\cref{thm:wait}）。(a) 着法 $\mv{444243221}$ 之后的局面，绿圈是威胁格 $(3,3)$。(b)、(c) 黑方按同一份策略下，白方尽量拖延，最后轮到白方时的局面；浅色子是 (a) 以后落下的。白方用尽第~$1$~列时，黑方在第~$2$~列第 $4$ 行下余手（金框），此后第~$2$~列剩下的格数为偶数。白方剩下的两着 $(3,2)$ 与 $(7,3)$ 都立刻输掉。}
+\label{fig:wait}
+\end{figure}
+
+\subsection{等待：威胁在偶列}
+\label{sec:wait2}
+
+威胁格也可能落在偶列里。设第~$m$~列是开的偶列，$(m,t)$ 是黑方的威胁格，$t-n_m$ 是奇数，且 $t\ge n_m+3$。如果黑方在这列一直往上应，第 $t$ 行就轮到白方，威胁被他自己堵掉。黑方需要换一次先后，代价是一颗余手。
+
+做法是把第 $n_m+1$ 行到第 $t-2$ 行看作一条单独的短列。它有奇数格。白方拿走其中最后一格 $(m,t-2)$ 时，黑方不压上去，而到别处下一颗余手；此后白方再下 $(m,t-1)$，黑方就下 $(m,t)$ 获胜。反过来，黑方也可以把余手下进这一段：余手之后双方照旧一人一颗，第 $t-1$ 行归白方，第 $t$ 行归黑方。所以第~$m$~列在余手的账上与 $E$ 中的一条奇列没有分别，只是它的“顶”在第 $t-2$ 行。
+
+相应地，白方在第~$m$~列可占的格子取为第 $n_m+1,\ n_m+3,\dots,t-2$ 行与第 $t-1$ 行；$U_m$ 取为第 $n_m+1$ 行到第 $t-1$ 行。格子 $(m,t-1)$ 可能压在白方自己的子 $(m,t-2)$ 上，要加进 $N$。这两格上下相邻，所以当 $t=n_m+3$ 时，\cref{prop:finite} 的条件 (ii) 改为：第~$m$~列已知部分顶上的白子不超过一颗。
+
+\begin{theorem}[等待，威胁在偶列]
+\label{thm:wait2}
+设局面符合一个模式，轮到白方走，双方都没有四连；$H$ 为偶数，所用的威胁格都在棋盘内。设第~$m$~列与 $t$ 如上，$P$、$N$、$U_m$ 按上一段修改以后满足\cref{prop:finite} 的条件，并且 $(E\cup\{m\},\,F,\,P)$ 余手足够。则黑方必胜。
+\lean{C4W7.Check5Sound.checkPlan5_mode1_sound}
+\end{theorem}
+
+\begin{proof}
+策略与\cref{thm:wait} 相同，只在第~$m$~列有两处改动：白方下 $(m,t-2)$ 而这列还没有余手时，黑方按\cref{def:tempo} 取 $f$，在第~$f$~列下余手；白方下 $(m,t-1)$ 时，黑方下 $(m,t)$ 获胜。余手的账仍然够用：开或封的奇列有奇数条，再加上第~$m$~列是偶数条。
+
+白方连不成四子的理由与前面相同。新的潜在例外格只有 $(m,t-1)$，它已经在 $N$ 中；第~$m$~列里相邻的白子至多是 $(m,t-2)$ 与 $(m,t-1)$，修改后的条件 (ii) 排除了竖直四连。第~$m$~列现在是锚：轮到白方时，第 $t-1$ 行总是空的，所以棋盘不会下满，对局只能以黑方获胜结束。
+\end{proof}
+
+\begin{figure}[!htbp]
+\centering
+\begin{subfigure}[b]{0.42\textwidth}\centering
+\begin{tikzpicture}[scale=0.42]
+\cfboard{7}{8}
+\stW{2}{1}\stW{2}{2}\stB{4}{1}\stW{4}{2}\stB{4}{3}\stB{4}{4}\stW{6}{1}\stB{6}{2}\stB{7}{1}\thr{5}{3}
+\end{tikzpicture}
+\caption{叶子}
+\end{subfigure}\hspace{8mm}
+\begin{subfigure}[b]{0.42\textwidth}\centering
+\begin{tikzpicture}[scale=0.42]
+\cfboard{7}{8}
+\ftW{1}{1}\ftB{1}{2}\ftW{1}{3}\ftB{1}{4}\ftW{1}{5}\ftB{1}{6}\ftW{1}{7}\ftB{1}{8}\stW{2}{1}\stW{2}{2}\ftW{2}{3}\ftB{2}{4}\ftW{2}{5}\ftB{2}{6}\ftW{2}{7}\ftB{2}{8}\ftW{3}{1}\ftB{3}{2}\stB{4}{1}\stW{4}{2}\stB{4}{3}\stB{4}{4}\ftW{4}{5}\ftB{4}{6}\ftW{4}{7}\ftB{4}{8}\ftW{5}{1}\stW{6}{1}\stB{6}{2}\ftW{6}{3}\ftB{6}{4}\ftW{6}{5}\ftB{6}{6}\ftW{6}{7}\ftB{6}{8}\stB{7}{1}\ftB{7}{2}\ftW{7}{3}\ftB{7}{4}\ftW{7}{5}\ftB{7}{6}\ftW{7}{7}\ftB{7}{8}\cellmark{7}{2}\thr{5}{3}\thr{3}{4}
+\end{tikzpicture}
+\caption{$H=8$，最后局面}
+\end{subfigure}
+\caption{威胁在偶列（\cref{thm:wait2}），高度 $H=8$。(a) 着法 $\mv{444242766}$ 之后的局面，黑方有 $(4,4)$、$(6,2)$、$(7,1)$，威胁格 $(5,3)$（绿圈）在空着的第~$5$~列里。(b) 白方尽量拖延后的最后局面，轮到白方。白方下 $(5,1)$ 时，黑方没有压在 $(5,2)$，而是在第~$7$~列第 $2$ 行下余手（金框）。现在白方只剩两着：下 $(5,2)$，黑方以 $(5,3)$ 连成斜线；下 $(3,3)$，黑方以 $(3,4)$ 连成第 $4$ 行。}
+\label{fig:wait2}
+\end{figure}
+
+\begin{example}
+\label{ex:wait2}
+\cref{fig:wait2}(a) 的各列已知高度是 $0,2,0,4,0,2,1$，唯一的奇列是第~$7$~列，没有冻结的列。威胁格 $(5,3)$ 在第~$5$~列，$t=n_5+3$。所以要检查的是 $(\{5,7\},\varnothing,P)$：白方用掉第~$5$~列的第 $1$ 行，黑方在第~$7$~列下余手；白方用尽第~$7$~列，黑方在第~$5$~列下余手。例外集有八格，
+\[
+  N=\{(1,1),\ (2,1),\ (2,2),\ (2,3),\ (3,1),\ (5,1),\ (5,2),\ (6,1)\},
+\]
+经过它们的每条非竖直线上，都有一格是白方占不到的；下过余手以后仍是如此。这九颗棋子落下以后，黑方同样在每个偶数高度 $H\ge8$ 上必胜。
+\end{example}
+
+两条定理合起来说的是同一件事：黑方在奇数行上有一个威胁格，其余的线都封得住，就可以一直等下去。威胁在奇列时不花代价，在偶列时花一颗余手。\cref{lem:count} 保证余手的数目正好够用，这里用到了 $H$ 是偶数；$H$ 为奇数时，开或封的奇列有偶数条，同样的等待会差一手，需要别的收尾办法。
+
+\subsection{从叶子到整张图}
+\label{sec:graph}
+
+双威胁与两种等待是可以直接判定的局面，称为\emph{叶子}。从中柱的局面走到叶子，中间要黑方主动下几着。证书把这些着法写成一张有限的有向图。
+
+图的每个结点是一个局面模式，轮到白方走。每列的已知高度不超过一个偶数上界 $K$，$6\le K\le12$，只有一处例外：白方把一列下到第 $K$ 行时，黑方可以再压一颗。已知高度达到 $K$ 的列自动封住。结点或者是叶子，或者对白方的每一种走法各存一个应着。白方的走法有两种：
+\begin{enumerate}[label=(\alph*),nosep]
+  \item 在一条开的列里落子；
+  \item 用尽一条封着、没有冻结的奇列。
+\end{enumerate}
+黑方的应着有三种：立即连成四子；在一条开的列里落子；在一条封着的奇列里下余手。应着之后，黑方还可以再封住几条开的列。这样得到的模式，或者它的左右镜像，必须是图中编号更小的一个结点。此外，每个结点都要通过\cref{prop:finite} 的检查：白方现在没有四连，下一着在任何开的列里也连不成四子。
+
+白方在封住的列里的其他着法不必列出。黑方压在上面以后，局面仍符合同一个模式，只是空格少了两个；若白方下到冻结列的第 $t-1$ 行，黑方立即获胜。
+
+\begin{theorem}[证书的正确性]
+\label{thm:sound}
+设一张图通过上述检查，$H$ 为偶数，$H\ge K+2$。则在 $7\times H$ 的棋盘上，符合图中任一结点、轮到白方走而白方没有四连的局面，都是黑方必胜。
+\lean{C4W7.Check5Sound.check5All_sound}
+\end{theorem}
+
+\begin{proof}
+先对结点的编号归纳，再对真棋盘上的空格数归纳。黑方已有四连时无须再证。叶子由\cref{prop:double,thm:wait,thm:wait2} 处理；威胁格不高于第 $K+2$ 行，$H\ge K+2$ 保证它在棋盘内。设结点不是叶子。白方的一着如果在开的列里，或者用尽一条奇列，图中存有黑方的应着，应着之后的局面符合编号更小的结点。白方的一着如果落在封或翻转的列里而没有用尽它，黑方压在上面，空格少两个而结点不变；冻结的列里到达第 $t-1$ 行时黑方直接获胜。由\cref{prop:finite}，白方的这一着都没有连成四子，所以归纳假设可以使用。镜像不改变胜负。
+\end{proof}
+
+归纳只用到“符合”这个关系，图里没有一处提到 $H$。这就是有限的图对无穷多个高度成立的完整理由。只管一种高度的证书用同一个检查器，取 $K=H$；这时顶行的位置已知，条件可以稍稍放宽：翻转的列里最后一格归黑方，奇列的最后一格只有在白方用尽这一列时才归白方。
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}[scale=0.40]
+\begin{scope}[shift={(0,0)}]\cfboardnr{7}{4}\stW{2}{1}\stB{4}{1}\stW{4}{2}\stB{4}{3}\stB{4}{4}\coordinate (rw) at (-0.25,2);\coordinate (re) at (7.25,2);\node[font=\small,anchor=west,align=left] at (7.35,2) {};\end{scope}
+\begin{scope}[shift={(14.5,5.5)}]\cfboardnr{7}{4}\stW{1}{1}\stW{1}{2}\stW{2}{1}\stB{4}{1}\stW{4}{2}\stB{4}{3}\stB{4}{4}\stB{5}{1}\stB{6}{1}\thr{3}{1}\thr{7}{1}\coordinate (aw) at (-0.25,2);\coordinate (ae) at (7.25,2);\node[font=\small,anchor=west,align=left] at (7.35,2) {双威胁\\\scriptsize\cref{prop:double}};\end{scope}
+\begin{scope}[shift={(14.5,0)}]\cfboardnr{7}{4}\stB{1}{1}\stW{2}{1}\stB{2}{2}\stW{2}{3}\stW{3}{1}\stB{4}{1}\stW{4}{2}\stB{4}{3}\stB{4}{4}\thr{3}{3}\coordinate (bw) at (-0.25,2);\coordinate (be) at (7.25,2);\node[font=\small,anchor=west,align=left] at (7.35,2) {等待，奇列\\\scriptsize\cref{thm:wait}};\end{scope}
+\begin{scope}[shift={(14.5,-5.5)}]\cfboardnr{7}{4}\stW{2}{1}\stW{2}{2}\stB{4}{1}\stW{4}{2}\stB{4}{3}\stB{4}{4}\stW{6}{1}\stB{6}{2}\stB{7}{1}\thr{5}{3}\coordinate (cw) at (-0.25,2);\coordinate (ce) at (7.25,2);\node[font=\small,anchor=west,align=left] at (7.35,2) {等待，偶列\\\scriptsize\cref{thm:wait2}};\end{scope}
+\draw[-{Stealth[length=2mm]},black!60] (re) -- node[font=\scriptsize,fill=white,inner sep=1.5pt,align=center] {白 $1$ 黑 $6$\\白 $1$ 黑 $5$} (aw);
+\draw[-{Stealth[length=2mm]},black!60] (re) -- node[font=\scriptsize,fill=white,inner sep=1.5pt,align=center] {白 $3$ 黑 $2$\\白 $2$ 黑 $1$} (bw);
+\draw[-{Stealth[length=2mm]},black!60] (re) -- node[font=\scriptsize,fill=white,inner sep=1.5pt,align=center] {白 $2$ 黑 $7$\\白 $6$ 黑 $6$} (cw);
+\end{tikzpicture}
+\caption{例子证书的一角（只画最下面四行）。根是着法 $\mv{44424}$ 之后的局面，轮到白方。右边三个局面都在九颗棋子时到达叶子，各代表一种判定方式，绿圈是黑方的威胁格。箭头上“白 $1$ 黑 $6$”表示白方下第~$1$~列、黑方应第~$6$~列。}
+\label{fig:graph}
+\end{figure}
+
+\begin{example}
+\label{ex:graph}
+例子证书的上界是 $K=6$，管住所有偶数高度 $H\ge8$。在根 $\mv{44424}$ 上，白方下第~$1$ 至 $7$~列时，黑方依次应第~$6$、$7$、$2$、$7$、$2$、$6$、$2$~列。
+
+全图有 $3{,}312$ 个结点，其中 $1{,}376$ 个是内部结点，$1{,}936$ 个是叶子。叶子中 $296$ 个是双威胁，$1{,}640$ 个是等待；等待的叶子里 $1{,}249$ 个用\cref{thm:wait} 就够，其余 $391$ 个要用\cref{thm:wait2}。黑方真正需要计算的部分很短，大部分胜局靠的是等待。
+\end{example}
+
+\subsection{小结}
+\label{sec:summary4}
+
+本节的结论直接管住中柱较矮的局面：中柱有 $1$、$3$、$5$、$7$、$9$ 颗棋子时，证书的已知部分有固定的上界，\cref{thm:sound} 就够用（\cref{sec:exact}）。中柱自己也可以长到任意高，这时已知部分不再有界。\cref{sec:block} 引入可重复的块，用模型里的四行代表真棋盘上的 $4,6,8,\dots$ 行；\cref{sec:pair} 用中柱成对，对中柱剩下的格数归纳。那里的结点更复杂，但挡住白方的仍是支撑下移，结束对局的仍是双威胁和两种等待。
+
+\begin{table}[!htbp]
+\centering
+\caption{本节的结论与 Lean 声明，命名空间都以 \code{C4W7} 开头。Lean 的列号与行号从 $0$ 开始，本文的格子 $(c,y)$ 在 Lean 中是 \code{(c-1, y-1)}。带 $\dagger$ 的是文件内部的引理。}
+\label{tab:lean4}
+\footnotesize
+\begin{tabularx}{\linewidth}{@{}L{4.6cm} Y@{}}
+\toprule
+\textbf{本文} & \textbf{Lean 声明} \\
+\midrule
+\cref{def:pattern}（局面模式） & \code{Check5Sound.Matches5}；\code{ShiftRule.ClaimevenCol}，\code{ShiftRule.FlippedCol} \\
+\cref{lem:alternate} & \code{ShiftRule.claimeven_cell_covered}，\code{ShiftRule.flipped_cell_covered}；\code{Check5Sound.claimeven_no_adj_white}$^\dagger$，\code{Check5Sound.flipped_no_adj_white}$^\dagger$ \\
+\cref{thm:shift}（支撑下移） & \code{ShiftRule.shiftRule_flat}，\code{ShiftRule.shiftRule_dir} \\
+\cref{cor:uncovered} & \code{ShiftRule.shiftRule_of_coverInv} \\
+\cref{prop:finite}（有限检查） & \code{Check5Sound.no_white_four_of_bitpar}$^\dagger$ \\
+\cref{prop:double}（双威胁） & \code{double_threat_wins}，\code{Check5Sound.doubleThreat_sound}$^\dagger$ \\
+\cref{def:tempo}（余手足够） & \code{Check5Core.tempoCheck} \\
+\cref{thm:wait}（威胁在奇列） & \code{Check5Sound.checkPlan5_mode0_sound}$^\dagger$，\code{Check5Sound.tempoCheck_sound}$^\dagger$ \\
+\cref{thm:wait2}（威胁在偶列） & \code{Check5Sound.checkPlan5_mode1_sound}$^\dagger$，\code{Check5Sound.tempoCheck_sound}$^\dagger$ \\
+\cref{thm:sound}（证书的正确性） & \code{Check5Sound.check5All_sound}，\code{Check5Sound.check5All_root_sound} \\
+例子证书 & 模块 \code{Certs.Open_Univ08_3331}，文件 \code{Univ08_3331.c4e} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{逐格记录的证书}
+\label{sec:exact}
+
+本节用\cref{thm:sound} 处理中柱较矮的局面，以及高度不超过 $12$ 的全部局面。证书里每条列的已知部分都是逐颗记录的，所以称为\emph{逐格记录}的证书，与\cref{sec:block} 带块的证书相对。这类证书共 $43$ 份，$12{,}674{,}992$ 个局面。
+
+\subsection{两组结论}
+
+$T_n$ 是中柱有 $n$ 颗棋子、别处全空的局面（\cref{sec:tower}）。
+
+\begin{proposition}[中柱较矮，所有够高的棋盘]
+\label{prop:low}
+设 $H$ 为偶数，$w\in\{1,2,3\}$。局面 $\play(T_n,w,\W)$ 在下列情形是黑方必胜：
+\begin{enumerate}[label=(\roman*),nosep]
+  \item $n\in\{1,3\}$，$H\ge8$；\hfill\leanref{C4W7.BaseHeights.open_univ08_tower1, open_univ08_tower3}
+  \item $n=5$，$H\ge10$；\hfill\leanref{C4W7.Main.univ10_c5}
+  \item $n\in\{7,9\}$，$H\ge12$。\hfill\leanref{C4W7.Main.univ12_c7, univ12_c9}
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+每个 $(n,w)$ 有一份证书，已知高度的上界 $K$ 依次是 $6$、$8$、$10$，共 $15$ 份。证书的根是白方下第~$w$~列、黑方按\cref{tab:replies} 应过以后的局面。证书通过\cref{sec:graph} 的检查，由\cref{thm:sound}，根在每个偶数高度 $H\ge K+2$ 上都是黑方必胜，所以黑方应之前的局面也是。
+\end{proof}
+
+\begin{proposition}[固定的高度]
+\label{prop:fixed}
+在下列情形，$\play(T_n,w,\W)$（$w\in\{1,2,3\}$）与 $T_H$ 都是黑方必胜：$H=6$，$n\in\{1,3,5\}$；$H=8$，$n\in\{5,7\}$；$H=10$，$n\in\{7,9\}$；$H=12$，$n=11$。
+(Lean: \code{C4W7.BaseHeights} 的内部引理；\code{C4W7.Main.h10_c7}、\code{h10_c9}、\code{h12_c11}、\code{h10_full}、\code{h12_full})
+\end{proposition}
+
+\begin{proof}
+每个局面有一份只管一种高度的证书，共 $28$ 份。规则与\cref{sec:above} 相同，取 $K=H$。因为顶行的位置已知，可以多用两件事：奇列的最后一格只有在白方用尽这一列时才归白方，此前黑方不必防它；翻转的列剩下偶数格，最后一格一定归黑方。相应地，$P$ 去掉这些格子，而白方用尽一列时把最后一格补进 $P$ 再检查一次。正确性定理的证明与\cref{thm:sound} 相同，在 Lean 中两种格式由同一条定理处理。
+\end{proof}
+
+两条命题合起来已经给出 $H=6,8,10,12$ 的全部局面，由\cref{prop:tower} 得到这四种高度上的主定理。
+
+两种格式分工的理由很简单。证书管住所有 $H\ge K+2$ 的棋盘，前提是黑方不知道天花板在哪里也能取胜；中柱越高，$K$ 必须越大。对 $n=7$，$K=10$ 的证书从 $H=12$ 起有效，而 $H=8$ 与 $H=10$ 上黑方要用到天花板的位置，只能各算一份。
+
+\subsection{黑方的第一应}
+\label{sec:replies}
+
+\begin{table}[!htbp]
+\centering
+\caption{白方离开中柱时黑方的第一应（列号）。中柱已满而轮到黑方时，黑方在 $H=6,8$ 上下第~$5$~列，在偶数 $H\ge10$ 上下第~$3$~列。}
+\label{tab:replies}
+\small
+\begin{tabular}{@{}l l c c c@{}}
+\toprule
+中柱 & 高度 & 白下第~$1$~列 & 白下第~$2$~列 & 白下第~$3$~列 \\
+\midrule
+$n=1$ & $H=6$ & $3$ & $6$ & $6$ \\
+      & 偶数 $H\ge8$ & $6$ & $2$ & $6$ \\
+$n=3$ & 偶数 $H\ge6$ & $4$ & $4$ & $4$ \\
+$n=5$ & $H=6$ & $5$ & $2$ & $6$ \\
+      & $H=8$ & $4$ & $2$ & $4$ \\
+      & 偶数 $H\ge10$ & $7$ & $2$ & $6$ \\
+$n=7$ & $H=8$ & $5$ & $2$ & $6$ \\
+      & $H=10$ & $4$ & $2$ & $3$ \\
+      & 偶数 $H\ge12$ & $5$ & $2$ & $3$ \\
+$n=9$ & $H=10$ & $5$ & $2$ & $6$ \\
+      & 偶数 $H\ge12$ & $5$ & $2$ & $3$ \\
+奇数 $n\ge11$ & 偶数 $H>n$ & $5$ & $2$ & $6$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\cref{tab:replies} 是黑方策略的开头，最后一行来自\cref{sec:block,sec:pair}。几件事一眼就能看出。白方在中柱有三颗棋子时离开，黑方总是回到中柱，下在 $(4,4)$，于是中柱上有 $(4,3)$、$(4,4)$ 两颗相邻的黑子。白方下第~$2$~列时，黑方几乎总是压在上面。中柱有 $11$ 颗以上时，第一应不再随 $n$ 与 $H$ 改变。应着不是唯一的，表中列的是证书采用的一种。
+
+\subsection{一盘完整的对局}
+\label{sec:game}
+
+\cref{fig:game} 是标准棋盘上的一盘完整对局，黑方按证书走，白方尽量拖延。它把\cref{sec:above} 的几件事都用上了。
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}[scale=0.62]
+\cfboard{7}{6}
+\stB{4}{1}\node[font=\tiny,text=white] at (3.5,0.5) {1};\stW{4}{2}\node[font=\tiny] at (3.5,1.5) {2};\stB{4}{3}\node[font=\tiny,text=white] at (3.5,2.5) {3};\stW{4}{4}\node[font=\tiny] at (3.5,3.5) {4};\stB{4}{5}\node[font=\tiny,text=white] at (3.5,4.5) {5};\stW{4}{6}\node[font=\tiny] at (3.5,5.5) {6};\stB{5}{1}\node[font=\tiny,text=white] at (4.5,0.5) {7};\stW{6}{1}\node[font=\tiny] at (5.5,0.5) {8};\stB{2}{1}\node[font=\tiny,text=white] at (1.5,0.5) {9};\stW{3}{1}\node[font=\tiny] at (2.5,0.5) {10};\stB{3}{2}\node[font=\tiny,text=white] at (2.5,1.5) {11};\stW{3}{3}\node[font=\tiny] at (2.5,2.5) {12};\stB{3}{4}\node[font=\tiny,text=white] at (2.5,3.5) {13};\stW{2}{2}\node[font=\tiny] at (1.5,1.5) {14};\stB{1}{1}\node[font=\tiny,text=white] at (0.5,0.5) {15};\stW{2}{3}\node[font=\tiny] at (1.5,2.5) {16};\stB{3}{5}\node[font=\tiny,text=white] at (2.5,4.5) {17};\stW{7}{1}\node[font=\tiny] at (6.5,0.5) {18};\stB{7}{2}\node[font=\tiny,text=white] at (6.5,1.5) {19};\stW{1}{2}\node[font=\tiny] at (0.5,1.5) {20};\stB{2}{4}\node[font=\tiny,text=white] at (1.5,3.5) {21};\stW{2}{5}\node[font=\tiny] at (1.5,4.5) {22};\stB{3}{6}\node[font=\tiny,text=white] at (2.5,5.5) {23};\stW{7}{3}\node[font=\tiny] at (6.5,2.5) {24};\stB{7}{4}\node[font=\tiny,text=white] at (6.5,3.5) {25};\stW{7}{5}\node[font=\tiny] at (6.5,4.5) {26};\stB{7}{6}\node[font=\tiny,text=white] at (6.5,5.5) {27};\stW{6}{2}\node[font=\tiny] at (5.5,1.5) {28};\stB{6}{3}\node[font=\tiny,text=white] at (5.5,2.5) {29};\stW{5}{2}\node[font=\tiny] at (4.5,1.5) {30};\stB{5}{3}\node[font=\tiny,text=white] at (4.5,2.5) {31};\stW{5}{4}\node[font=\tiny] at (4.5,3.5) {32};\stB{5}{5}\node[font=\tiny,text=white] at (4.5,4.5) {33};\thr{6}{5}
+\end{tikzpicture}\hspace{12mm}
+\begin{tikzpicture}[scale=0.62]
+\cfboard{7}{6}
+\fill[accent!30] (2,4) rectangle (6,5);\stB{4}{1}\node[font=\tiny,text=white] at (3.5,0.5) {1};\stW{4}{2}\node[font=\tiny] at (3.5,1.5) {2};\stB{4}{3}\node[font=\tiny,text=white] at (3.5,2.5) {3};\stW{4}{4}\node[font=\tiny] at (3.5,3.5) {4};\stB{4}{5}\node[font=\tiny,text=white] at (3.5,4.5) {5};\stW{4}{6}\node[font=\tiny] at (3.5,5.5) {6};\stB{5}{1}\node[font=\tiny,text=white] at (4.5,0.5) {7};\stW{6}{1}\node[font=\tiny] at (5.5,0.5) {8};\stB{2}{1}\node[font=\tiny,text=white] at (1.5,0.5) {9};\stW{3}{1}\node[font=\tiny] at (2.5,0.5) {10};\stB{3}{2}\node[font=\tiny,text=white] at (2.5,1.5) {11};\stW{3}{3}\node[font=\tiny] at (2.5,2.5) {12};\stB{3}{4}\node[font=\tiny,text=white] at (2.5,3.5) {13};\stW{2}{2}\node[font=\tiny] at (1.5,1.5) {14};\stB{1}{1}\node[font=\tiny,text=white] at (0.5,0.5) {15};\stW{2}{3}\node[font=\tiny] at (1.5,2.5) {16};\stB{3}{5}\node[font=\tiny,text=white] at (2.5,4.5) {17};\stW{7}{1}\node[font=\tiny] at (6.5,0.5) {18};\stB{7}{2}\node[font=\tiny,text=white] at (6.5,1.5) {19};\stW{1}{2}\node[font=\tiny] at (0.5,1.5) {20};\stB{2}{4}\node[font=\tiny,text=white] at (1.5,3.5) {21};\stW{2}{5}\node[font=\tiny] at (1.5,4.5) {22};\stB{3}{6}\node[font=\tiny,text=white] at (2.5,5.5) {23};\stW{7}{3}\node[font=\tiny] at (6.5,2.5) {24};\stB{7}{4}\node[font=\tiny,text=white] at (6.5,3.5) {25};\stW{7}{5}\node[font=\tiny] at (6.5,4.5) {26};\stB{7}{6}\node[font=\tiny,text=white] at (6.5,5.5) {27};\stW{6}{2}\node[font=\tiny] at (5.5,1.5) {28};\stB{6}{3}\node[font=\tiny,text=white] at (5.5,2.5) {29};\stW{5}{2}\node[font=\tiny] at (4.5,1.5) {30};\stB{5}{3}\node[font=\tiny,text=white] at (4.5,2.5) {31};\stW{5}{4}\node[font=\tiny] at (4.5,3.5) {32};\stB{5}{5}\node[font=\tiny,text=white] at (4.5,4.5) {33};\stW{1}{3}\node[font=\tiny] at (0.5,2.5) {34};\stB{1}{4}\node[font=\tiny,text=white] at (0.5,3.5) {35};\stW{1}{5}\node[font=\tiny] at (0.5,4.5) {36};\stB{1}{6}\node[font=\tiny,text=white] at (0.5,5.5) {37};\stW{2}{6}\node[font=\tiny] at (1.5,5.5) {38};\stB{5}{6}\node[font=\tiny,text=white] at (4.5,5.5) {39};\stW{6}{4}\node[font=\tiny] at (5.5,3.5) {40};\stB{6}{5}\node[font=\tiny,text=white] at (5.5,4.5) {41};\cellmark{5}{6}
+\end{tikzpicture}
+\caption{$7\times6$ 上的一盘对局，棋子上的数字是着次。着法：$\mv{4444445623}$ $\mv{3332123771}$ $\mv{2237777665}$ $\mv{55511112566}$。左：第 $33$ 着以后的局面，轮到白方，黑方的威胁格是 $(6,5)$（绿圈）。右：对局在第 $41$ 着结束，金框是黑方的余手。}
+\label{fig:game}
+\end{figure}
+
+前六着双方填满中柱，对应\cref{prop:tower} 里的 $T_6$。黑方按\cref{tab:replies} 下第~$5$~列，此后到第 $33$ 着都由证书给出应着。这时局面是一片叶子：各列的已知高度是 $2,5,6,6,5,3,6$，奇列是第~$2$、$5$、$6$~列；$(6,5)$ 是黑方的威胁格，第~$6$~列在第 $5$ 行冻结，它是锚。此后不必再查证书。第~$1$~列还剩四格，双方一人一颗走完；白方第 $38$ 着用尽第~$2$~列，黑方无处可压，在第~$5$~列下余手。棋盘上只剩第~$6$~列，白方第 $40$ 着只能下 $(6,4)$，黑方第 $41$ 着下 $(6,5)$ 连成四子。棋盘共 $42$ 格，这盘棋只空着最后一格。
+
+\subsection{证书的规模}
+
+\begin{table}[!htbp]
+\centering
+\caption{逐格记录的 $43$ 份证书的局面数。“满”指中柱已满、轮到黑方。每份证书的文件与指纹见附录~\ref{app:certs}。}
+\label{tab:exact}
+\small
+\begin{tabular}{@{}l c c r r r r@{}}
+\toprule
+高度 & $n$ & $K$ & $w=1$ & $w=2$ & $w=3$ & 合计 \\
+\midrule
+$H=6$ & $1$ & $6$ & $9{,}978$ & $13{,}037$ & $49{,}092$ & $72{,}107$ \\
+ & $3$ & $6$ & $1{,}227$ & $853$ & $1{,}196$ & $3{,}276$ \\
+ & $5$ & $6$ & $11{,}077$ & $23{,}585$ & $8{,}639$ & $43{,}301$ \\
+ & 满 & $6$ & & & & $2{,}821$ \\
+$H=8$ & $5$ & $8$ & $11{,}310$ & $152{,}298$ & $28{,}334$ & $191{,}942$ \\
+ & $7$ & $8$ & $50{,}820$ & $68{,}608$ & $39{,}261$ & $158{,}689$ \\
+ & 满 & $8$ & & & & $7{,}879$ \\
+$H=10$ & $7$ & $10$ & $342{,}673$ & $1{,}523{,}565$ & $371{,}244$ & $2{,}237{,}482$ \\
+ & $9$ & $10$ & $252{,}186$ & $766{,}481$ & $161{,}368$ & $1{,}180{,}035$ \\
+ & 满 & $10$ & & & & $14{,}804$ \\
+$H=12$ & $11$ & $12$ & $359{,}136$ & $1{,}329{,}871$ & $1{,}103{,}097$ & $2{,}792{,}104$ \\
+ & 满 & $12$ & & & & $31{,}460$ \\
+\midrule
+偶数 $H\ge8$ & $1$ & $6$ & $13{,}135$ & $74{,}430$ & $46{,}018$ & $133{,}583$ \\
+ & $3$ & $6$ & $3{,}156$ & $3{,}312$ & $2{,}301$ & $8{,}769$ \\
+偶数 $H\ge10$ & $5$ & $8$ & $572{,}531$ & $103{,}293$ & $132{,}023$ & $807{,}847$ \\
+偶数 $H\ge12$ & $7$ & $10$ & $640{,}512$ & $1{,}827{,}602$ & $181{,}811$ & $2{,}649{,}925$ \\
+ & $9$ & $10$ & $1{,}324{,}618$ & $935{,}157$ & $79{,}193$ & $2{,}338{,}968$ \\
+\midrule
+合计 & & & & & & $12{,}674{,}992$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\cref{tab:exact} 列出每份证书的局面数。最大的一份是 $n=7$、$w=2$、$H\ge12$，有 $1{,}827{,}602$ 个局面；最小的一份是 $H=6$、$n=3$、$w=2$，只有 $853$ 个。$43$ 份证书的 $12{,}674{,}992$ 个局面中，内部结点有 $7{,}133{,}449$ 个，等待的叶子有 $5{,}266{,}850$ 个，双威胁有 $274{,}693$ 个。
+
+\section{可重复的块：一个模型代表所有高度}
+\label{sec:block}
+
+\cref{thm:sound} 要求各列的已知高度不超过一个固定的上界。中柱只剩一格的局面 $\play(T_{H-1},w,\W)$ 不满足这个条件：$H$ 越大，已知的棋子越多。但是多出来的棋子没有带来新的东西。中柱上黑白相间，黑方封住的列里也是黑白相间；棋盘加高两行，只是把同样的花纹多画一遍。
+
+本节把这一点变成定理。我们取一张 $14$ 行的\emph{模型棋盘}，规定其中第 $7$ 至 $10$ 行代表真棋盘上 $4+2k$ 行的一段，$k$ 是任意自然数。\cref{sec:model} 说明真棋盘上的局面怎样写成模型上的局面。\cref{sec:fold} 证明要防的线在模型上全都看得到。\cref{sec:blackline,sec:blocknodes} 说明黑方的威胁格与双方的着法。有两处需要特别小心：黑方把余手下进这一段里（\cref{sec:entry}），以及威胁格恰好在这一段上面的第一行（\cref{sec:toprow}）。\cref{sec:stageone} 给出正确性定理和它的结论：中柱只剩一格或者已满时，黑方在所有偶数高度 $H\ge14$ 上必胜。
+
+\subsection{模型与真棋盘}
+\label{sec:model}
+
+\begin{definition}[块]
+\label{def:block}
+设 $k\ge0$，$H=14+2k$。把 $7\times H$ 的棋盘自下而上分成三段：\emph{下段}是第 $1$ 至 $6$ 行，\emph{块}是第 $7$ 至 $10+2k$ 行，\emph{上段}是第 $11+2k$ 至 $14+2k$ 行。$k=0$ 时的棋盘称为\emph{模型}。模型的格子 $(c,y)$ 在真棋盘上有对应的格子：
+\begin{itemize}[nosep]
+  \item 若 $y\le10$，它的\emph{下对应}是 $(c,y)$；
+  \item 若 $y\ge8$，它的\emph{上对应}是 $(c,y+2k)$。
+\end{itemize}
+\lean{C4W7.Block.Img}
+\end{definition}
+
+块的头四行可以从下面对上去，末几行可以从上面对下来；模型里块内的格子有两个对应，它们相隔偶数行。
+
+\begin{definition}[带块的局面模式]
+\label{def:blockpattern}
+模型上的局面模式照\cref{def:pattern} 给出，已知高度限于 $n_c\le7$ 或 $n_c\ge11$，并且
+\begin{enumerate}[label=(\roman*)]
+  \item 若 $n_c\ge11$，第~$c$~列在块里的四颗棋子黑白相间；
+  \item 若 $n_c=7$，$(c,7)$ 是黑子。
+\end{enumerate}
+真棋盘上轮到白方的局面\emph{符合}这个模式，指每一列满足下面之一：
+\begin{enumerate}[label=(\alph*)]
+  \item $n_c\le7$，已知的 $n_c$ 颗棋子与模型相同，其上合乎所标的状态；
+  \item $n_c\ge11$，真棋盘上已知的棋子有 $n_c+2k$ 颗：下段与模型相同，块里从第 $7$ 行起黑白相间一直到第 $10+2k$ 行，上段的棋子是模型中第 $11$ 行以上的棋子上移 $2k$ 行；其上合乎所标的状态；
+  \item 该列是开的，$n_c=6$ 或 $n_c=7$；已知的棋子与模型相同，其上还可以有任意多对“白、黑”，只要白方还没有走出块，即棋子数不超过 $10+2k$（$n_c=6$）或 $11+2k$（$n_c=7$）。这样的列称为\emph{停在块里}。
+\end{enumerate}
+\lean{C4W7.Block.Matches}
+\end{definition}
+
+第三种情形是块的关键。一列到达块的入口以后，白方在块里每下一颗，黑方就压在上面，模型上什么也不变。真棋盘上这列有多高，模型不记录，也用不着记录。停在块里的列分两种：$n_c=6$ 时白方先入块，他占块的第 $1,3,5,\dots$ 行；$n_c=7$ 时块的第一行是黑子，白方占第 $2,4,6,\dots$ 行。白方可以随时走出块，走出时的第一颗子分别在模型的第 $11$ 行与第 $12$ 行。
+
+\begin{figure}[!htbp]
+\centering
+\begin{subfigure}[b]{0.27\textwidth}\centering
+\begin{tikzpicture}[scale=0.31]
+\fill[softbg!55!gridgray!45] (0,6) rectangle (7,10);\draw[c4cell] (0,0) grid (7,14);\draw[c4frame] (0,0) rectangle (7,14);\node[c4lab,font=\tiny] at (0.5,-0.45) {1};\node[c4lab,font=\tiny] at (1.5,-0.45) {2};\node[c4lab,font=\tiny] at (2.5,-0.45) {3};\node[c4lab,font=\tiny] at (3.5,-0.45) {4};\node[c4lab,font=\tiny] at (4.5,-0.45) {5};\node[c4lab,font=\tiny] at (5.5,-0.45) {6};\node[c4lab,font=\tiny] at (6.5,-0.45) {7};\draw[black!70,line width=0.7pt] (0,6) -- (7,6) (0,10) -- (7,10);\node[c4lab,font=\tiny,anchor=east] at (-0.12,0.5) {1};\node[c4lab,font=\tiny,anchor=east] at (-0.12,5.5) {6};\node[c4lab,font=\tiny,anchor=east] at (-0.12,6.5) {7};\node[c4lab,font=\tiny,anchor=east] at (-0.12,9.5) {10};\node[c4lab,font=\tiny,anchor=east] at (-0.12,10.5) {11};\node[c4lab,font=\tiny,anchor=east] at (-0.12,13.5) {14};\stW{1}{1}\stW{3}{1}\stB{3}{2}\stB{4}{1}\stW{4}{2}\stB{4}{3}\stW{4}{4}\stB{4}{5}\stW{4}{6}\stB{4}{7}\stW{4}{8}\stB{4}{9}\stW{4}{10}\stB{4}{11}\stW{4}{12}\stB{4}{13}\stW{4}{14}\stB{5}{1}\stW{5}{2}\stB{5}{3}\stW{5}{4}\stB{5}{5}\stW{5}{6}\stB{5}{7}\stW{5}{8}\stB{5}{9}\stW{5}{10}\stB{5}{11}\stW{5}{12}\stB{5}{13}\stW{5}{14}\stW{6}{1}\stB{6}{2}\stW{6}{3}\stB{6}{4}\stW{6}{5}\stB{6}{6}\stW{6}{7}\stB{6}{8}\stW{6}{9}\stB{6}{10}\stB{6}{11}\stB{6}{12}\thr{7}{11}\cellmark{3}{2}
+\end{tikzpicture}
+\caption{$H=14$，$k=0$}
+\end{subfigure}\hspace{9mm}
+\begin{subfigure}[b]{0.27\textwidth}\centering
+\begin{tikzpicture}[scale=0.31]
+\fill[softbg!55!gridgray!45] (0,6) rectangle (7,12);\draw[c4cell] (0,0) grid (7,16);\draw[c4frame] (0,0) rectangle (7,16);\node[c4lab,font=\tiny] at (0.5,-0.45) {1};\node[c4lab,font=\tiny] at (1.5,-0.45) {2};\node[c4lab,font=\tiny] at (2.5,-0.45) {3};\node[c4lab,font=\tiny] at (3.5,-0.45) {4};\node[c4lab,font=\tiny] at (4.5,-0.45) {5};\node[c4lab,font=\tiny] at (5.5,-0.45) {6};\node[c4lab,font=\tiny] at (6.5,-0.45) {7};\draw[black!70,line width=0.7pt] (0,6) -- (7,6) (0,12) -- (7,12);\node[c4lab,font=\tiny,anchor=east] at (-0.12,0.5) {1};\node[c4lab,font=\tiny,anchor=east] at (-0.12,5.5) {6};\node[c4lab,font=\tiny,anchor=east] at (-0.12,6.5) {7};\node[c4lab,font=\tiny,anchor=east] at (-0.12,11.5) {12};\node[c4lab,font=\tiny,anchor=east] at (-0.12,12.5) {13};\node[c4lab,font=\tiny,anchor=east] at (-0.12,15.5) {16};\stW{1}{1}\stW{3}{1}\stB{3}{2}\stB{4}{1}\stW{4}{2}\stB{4}{3}\stW{4}{4}\stB{4}{5}\stW{4}{6}\stB{4}{7}\stW{4}{8}\stB{4}{9}\stW{4}{10}\stB{4}{11}\stW{4}{12}\stB{4}{13}\stW{4}{14}\stB{4}{15}\stW{4}{16}\stB{5}{1}\stW{5}{2}\stB{5}{3}\stW{5}{4}\stB{5}{5}\stW{5}{6}\stB{5}{7}\stW{5}{8}\stB{5}{9}\stW{5}{10}\stB{5}{11}\stW{5}{12}\stB{5}{13}\stW{5}{14}\stB{5}{15}\stW{5}{16}\stW{6}{1}\stB{6}{2}\stW{6}{3}\stB{6}{4}\stW{6}{5}\stB{6}{6}\stW{6}{7}\stB{6}{8}\stW{6}{9}\stB{6}{10}\stW{6}{11}\stB{6}{12}\stB{6}{13}\stB{6}{14}\thr{7}{13}\cellmark{3}{2}
+\end{tikzpicture}
+\caption{$H=16$，$k=1$}
+\end{subfigure}\hspace{9mm}
+\begin{subfigure}[b]{0.27\textwidth}\centering
+\begin{tikzpicture}[scale=0.31]
+\fill[softbg!55!gridgray!45] (0,6) rectangle (7,14);\draw[c4cell] (0,0) grid (7,18);\draw[c4frame] (0,0) rectangle (7,18);\node[c4lab,font=\tiny] at (0.5,-0.45) {1};\node[c4lab,font=\tiny] at (1.5,-0.45) {2};\node[c4lab,font=\tiny] at (2.5,-0.45) {3};\node[c4lab,font=\tiny] at (3.5,-0.45) {4};\node[c4lab,font=\tiny] at (4.5,-0.45) {5};\node[c4lab,font=\tiny] at (5.5,-0.45) {6};\node[c4lab,font=\tiny] at (6.5,-0.45) {7};\draw[black!70,line width=0.7pt] (0,6) -- (7,6) (0,14) -- (7,14);\node[c4lab,font=\tiny,anchor=east] at (-0.12,0.5) {1};\node[c4lab,font=\tiny,anchor=east] at (-0.12,5.5) {6};\node[c4lab,font=\tiny,anchor=east] at (-0.12,6.5) {7};\node[c4lab,font=\tiny,anchor=east] at (-0.12,13.5) {14};\node[c4lab,font=\tiny,anchor=east] at (-0.12,14.5) {15};\node[c4lab,font=\tiny,anchor=east] at (-0.12,17.5) {18};\stW{1}{1}\stW{3}{1}\stB{3}{2}\stB{4}{1}\stW{4}{2}\stB{4}{3}\stW{4}{4}\stB{4}{5}\stW{4}{6}\stB{4}{7}\stW{4}{8}\stB{4}{9}\stW{4}{10}\stB{4}{11}\stW{4}{12}\stB{4}{13}\stW{4}{14}\stB{4}{15}\stW{4}{16}\stB{4}{17}\stW{4}{18}\stB{5}{1}\stW{5}{2}\stB{5}{3}\stW{5}{4}\stB{5}{5}\stW{5}{6}\stB{5}{7}\stW{5}{8}\stB{5}{9}\stW{5}{10}\stB{5}{11}\stW{5}{12}\stB{5}{13}\stW{5}{14}\stB{5}{15}\stW{5}{16}\stB{5}{17}\stW{5}{18}\stW{6}{1}\stB{6}{2}\stW{6}{3}\stB{6}{4}\stW{6}{5}\stB{6}{6}\stW{6}{7}\stB{6}{8}\stW{6}{9}\stB{6}{10}\stW{6}{11}\stB{6}{12}\stW{6}{13}\stB{6}{14}\stB{6}{15}\stB{6}{16}\thr{7}{15}\cellmark{3}{2}
+\end{tikzpicture}
+\caption{$H=18$，$k=2$}
+\end{subfigure}
+\caption{同一个模式在三种高度上的样子，灰底是块，绿圈是黑方的威胁格。$H=14+2k$，$k=0,1,2$；左边一张就是模型。着法是 $\mv{4}^{H-1}\,\mv{15}\,\mv{6}^{H-4}\,\mv{4655\,36}\,\mv{5}^{H-3}\,\mv{3}$。中柱下满，第~$5$~列已用尽，第~$6$~列有 $H-2$ 颗棋子，第~$3$~列翻转过（金框是余手）。威胁格 $(7,H-3)$ 由第 $H-3$ 行的三颗黑子给出，它随上段一起上移。}
+\label{fig:model}
+\end{figure}
+
+\cref{fig:model} 的局面取自中柱只剩一格、白方下第~$1$~列的证书。它是一片叶子，黑方在三张棋盘上按同一份策略等待：威胁格在空着的第~$7$~列里，用\cref{thm:wait2}。
+
+\begin{lemma}[块里的支撑]
+\label{lem:blockcov}
+设真棋盘的局面符合一个带块的模式，黑方此后在块里只在上面应。则块内除第 $7$ 行外，每颗白子都有支撑。
+\lean{C4W7.Block.cov_blk}
+\end{lemma}
+
+\begin{proof}
+块里的棋子要么是黑白相间的已知棋子，要么是一对“白、黑”，要么是黑方单独的一颗余手。所以在块里，紧靠在一颗白子下面的，如果也在块里，总是黑子。
+\end{proof}
+
+\subsection{块折叠：要防的线都在模型上}
+\label{sec:fold}
+
+在模型上照\cref{sec:finite} 定义白方可占的格子 $P$ 与例外集 $N$。封或停在块里的列按奇偶取格子，经过块时奇偶不变；由\cref{lem:blockcov}，块内第 $8$ 至 $10$ 行的格子不列入 $N$。因为 $2k$ 是偶数，真棋盘上的白子对应回模型以后仍在 $P$ 中：
+
+\begin{lemma}
+\label{lem:image}
+设真棋盘的局面符合模式。若白子 $(c,y)$ 满足 $y\le10$，则 $(c,y)\in P$；若 $y\ge8+2k$，则 $(c,y-2k)\in P$。若白子 $(c,y)$ 是例外子，则或者 $y\le7$ 且 $(c,y)\in N$，或者 $y\ge11+2k$ 且 $(c,y-2k)\in N$。
+\leanref{C4W7.Block.white_old, C4W7.Block.cov_lo, C4W7.Block.cov_hi}
+\end{lemma}
+
+\begin{proof}
+已知部分的白子由\cref{def:blockpattern} 逐格对应。已知部分以上，封、用尽的列与停在块里的列里白子的行号与 $n_c+1$（或 $n_c+2k+1$）同奇偶，减去 $2k$ 不改变奇偶；翻转的列里 $P$ 含已知部分以上的全部格子。最后一条由\cref{lem:blockcov} 得到：例外子不在第 $8$ 至 $10+2k$ 行，所以它在块的第一行以下或在上段，那里真棋盘与模型逐格相同，只差上移 $2k$ 行。
+\end{proof}
+
+\begin{proposition}[块折叠]
+\label{prop:fold}
+设真棋盘的局面符合一个带块的模式，黑方没有四连。如果模型上没有非竖直的四格线既含于 $P$ 又经过 $N$，那么白方在真棋盘上没有非竖直四连。
+\lean{C4W7.Block.flat_fold}
+\end{proposition}
+
+\begin{proof}
+设白方有一条非竖直四连 $L$。由\cref{cor:uncovered}，$L$ 含有一颗例外子 $z$。$L$ 的四格落在相邻的四行以内。
+\begin{enumerate}[label=(\arabic*),nosep]
+  \item 若 $z$ 在第 $7$ 行或以下，则 $L$ 在第 $10$ 行或以下。由\cref{lem:image}，模型上同样的四格都在 $P$ 中，并经过 $N$。
+  \item 否则 $z$ 在第 $11+2k$ 行或以上，$L$ 在第 $8+2k$ 行或以上。把 $L$ 下移 $2k$ 行，得到模型上的一条四格线，它含于 $P$ 并经过 $N$。
+\end{enumerate}
+两种情形都与假设矛盾。
+\end{proof}
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}[baseline=(current bounding box.south)]\node[inner sep=0] (L) at (0,0) {\begin{tikzpicture}[scale=0.33]
+\fill[softbg!55!gridgray!45] (0,6) rectangle (7,14);\draw[c4cell] (0,0) grid (7,18);\draw[c4frame] (0,0) rectangle (7,18);\node[c4lab,font=\tiny] at (0.5,-0.45) {1};\node[c4lab,font=\tiny] at (1.5,-0.45) {2};\node[c4lab,font=\tiny] at (2.5,-0.45) {3};\node[c4lab,font=\tiny] at (3.5,-0.45) {4};\node[c4lab,font=\tiny] at (4.5,-0.45) {5};\node[c4lab,font=\tiny] at (5.5,-0.45) {6};\node[c4lab,font=\tiny] at (6.5,-0.45) {7};\draw[black!70,line width=0.7pt] (0,6) -- (7,6) (0,14) -- (7,14);\node[c4lab,font=\tiny,anchor=east] at (-0.12,0.5) {1};\node[c4lab,font=\tiny,anchor=east] at (-0.12,5.5) {6};\node[c4lab,font=\tiny,anchor=east] at (-0.12,6.5) {7};\node[c4lab,font=\tiny,anchor=east] at (-0.12,13.5) {14};\node[c4lab,font=\tiny,anchor=east] at (-0.12,14.5) {15};\node[c4lab,font=\tiny,anchor=east] at (-0.12,17.5) {18};\draw[primary,line width=2.2pt,line cap=round] (0.5,3.5) -- (3.5,6.5);\fill[primary] (0.5,3.5) circle (0.2);\fill[primary] (1.5,4.5) circle (0.2);\fill[primary] (2.5,5.5) circle (0.2);\fill[primary] (3.5,6.5) circle (0.2);\node[font=\small,text=primary] at (3.6,7.45) {$a$};\draw[gridgray!60!black,line width=2.2pt,line cap=round] (2.5,8.5) -- (5.5,11.5);\fill[gridgray!60!black] (2.5,8.5) circle (0.2);\fill[gridgray!60!black] (3.5,9.5) circle (0.2);\fill[gridgray!60!black] (4.5,10.5) circle (0.2);\fill[gridgray!60!black] (5.5,11.5) circle (0.2);\node[font=\small,text=gridgray!60!black] at (5.6,12.45) {$b$};\draw[accent,line width=2.2pt,line cap=round] (3.5,12.5) -- (6.5,15.5);\fill[accent] (3.5,12.5) circle (0.2);\fill[accent] (4.5,13.5) circle (0.2);\fill[accent] (5.5,14.5) circle (0.2);\fill[accent] (6.5,15.5) circle (0.2);\node[font=\small,text=accent] at (6.6,16.45) {$c$};
+\end{tikzpicture}};\node[inner sep=0,anchor=south] (R) at (6.6,0 |- L.south) {\begin{tikzpicture}[scale=0.33]
+\fill[softbg!55!gridgray!45] (0,6) rectangle (7,10);\draw[c4cell] (0,0) grid (7,14);\draw[c4frame] (0,0) rectangle (7,14);\node[c4lab,font=\tiny] at (0.5,-0.45) {1};\node[c4lab,font=\tiny] at (1.5,-0.45) {2};\node[c4lab,font=\tiny] at (2.5,-0.45) {3};\node[c4lab,font=\tiny] at (3.5,-0.45) {4};\node[c4lab,font=\tiny] at (4.5,-0.45) {5};\node[c4lab,font=\tiny] at (5.5,-0.45) {6};\node[c4lab,font=\tiny] at (6.5,-0.45) {7};\draw[black!70,line width=0.7pt] (0,6) -- (7,6) (0,10) -- (7,10);\node[c4lab,font=\tiny,anchor=east] at (-0.12,0.5) {1};\node[c4lab,font=\tiny,anchor=east] at (-0.12,5.5) {6};\node[c4lab,font=\tiny,anchor=east] at (-0.12,6.5) {7};\node[c4lab,font=\tiny,anchor=east] at (-0.12,9.5) {10};\node[c4lab,font=\tiny,anchor=east] at (-0.12,10.5) {11};\node[c4lab,font=\tiny,anchor=east] at (-0.12,13.5) {14};\draw[primary,line width=2.2pt,line cap=round] (0.5,3.5) -- (3.5,6.5);\fill[primary] (0.5,3.5) circle (0.2);\fill[primary] (1.5,4.5) circle (0.2);\fill[primary] (2.5,5.5) circle (0.2);\fill[primary] (3.5,6.5) circle (0.2);\node[font=\small,text=primary] at (3.6,7.45) {$a$};\draw[accent,line width=2.2pt,line cap=round] (3.5,8.5) -- (6.5,11.5);\fill[accent] (3.5,8.5) circle (0.2);\fill[accent] (4.5,9.5) circle (0.2);\fill[accent] (5.5,10.5) circle (0.2);\fill[accent] (6.5,11.5) circle (0.2);\node[font=\small,text=accent] at (6.6,12.45) {$c$};
+\end{tikzpicture}};\end{tikzpicture}
+\caption{块折叠（\cref{prop:fold}）。左：$H=18$ 的真棋盘上三条斜线；右：模型。穿过块的下沿的线 $a$ 原样搬到模型上；穿过上沿的线 $c$ 下移 $2k=4$ 行；完全在块里、不碰块的第一行的线 $b$ 上，每颗白子都有支撑，白方永远连不成，模型上不必有它。}
+\label{fig:fold}
+\end{figure}
+
+一条四格线至多跨四行，而块至少有四行，所以它不会同时碰到下段与上段，这是模型里的块取四行的原因。竖直的线也不成问题：已知部分以上没有相邻的两颗白子，块里也没有。所以\cref{prop:finite} 的条件在模型上检查一次，就在每个高度 $H=14+2k$ 上成立。
+
+\subsection{黑方的威胁格}
+\label{sec:blackline}
+
+黑方的线也要从模型搬到真棋盘。模型上的一条四格线，最高一行不超过第 $10$ 行时可以用下对应，最低一行不低于第 $8$ 行时可以用上对应，两者至少有一个成立。
+
+\begin{lemma}
+\label{lem:blackline}
+设模型上有一条四格线，除 $(c,t)$ 外的三格都是已知部分里的黑子。若这条线在第 $10$ 行或以下，则黑方在真棋盘上占到 $(c,t)$ 就连成四子；若它在第 $8$ 行或以上，则黑方占到 $(c,t+2k)$ 就连成四子。
+\lean{C4W7.Block.bw_real}
+\end{lemma}
+
+\begin{proof}
+第 $10$ 行或以下的已知黑子在真棋盘上原地不动：越过块的列在块的头四行与模型相同。第 $8$ 行或以上的已知黑子属于 $n_c\ge11$ 的列，在块里黑白相间，上移 $2k$ 行颜色不变。
+\end{proof}
+
+由下对应给出的威胁格记为 $t$，由上对应给出的真实位置是 $t+2k$。它们用来冻结列，规则与\cref{sec:wait} 相同，只有一处差别：模型上落在块里、只由上对应给出的威胁格，在更高的棋盘上位置更高。它挡得住白方走出块，却挡不住他占到块的头几行。所以计算 $P$ 时，这样的威胁格使第 $11$ 行以上的格子不归白方，而块里的格子照常归白方。一列的下一格是威胁格时黑方可以立即取胜，这只用到真棋盘上位置已经确定的格子：下一格在第 $7$ 行或以下，或在模型的第 $11$ 行或以上。
+
+\subsection{着法与结点}
+\label{sec:blocknodes}
+
+证书的结点是带块的局面模式。白方的走法比\cref{sec:graph} 多一种：
+\begin{enumerate}[label=(\alph*),nosep]
+  \item 在一条开的、不停在块里的列里落子；
+  \item 用尽一条封着、没有冻结的奇列；
+  \item 从一条停在块里的列\emph{走出块}，前提是途中没有黑方的威胁格。白方每爬一步黑方压一颗，直到白方在模型的第 $11$ 行（$n_c=6$）或第 $12$ 行（$n_c=7$）落下一子。
+\end{enumerate}
+第三种走法之后，这列的全部棋子都已知，已知高度变为 $11$ 或 $12$。白方在块里的其他着法不必列出，黑方压上以后局面仍符合同一个模式。检查第三种走法时，把走出的那颗子加进 $P$，再检查一次\cref{prop:finite} 的条件。
+
+黑方的应着是：立即连成四子；在开的、不停在块里的列里落子；在封着的或停在块里的奇列里下余手，使它翻转；以及下一小节的余手入块。白方刚把一列下到第 $6$ 行时，黑方知道这列正好有六颗子，也可以直接下在块的第一行。
+
+\subsection{余手入块}
+\label{sec:entry}
+
+黑方得到一手自由的棋时，可以把它下进一条停在块里、$n_c=6$ 的列。棋子落在哪一行，取决于白方先前在块里爬了多高：设爬了 $j$ 对，棋子就落在块的第 $2j+1$ 行。从模型上看不出 $j$，但黑方看得见真棋盘，知道自己处在哪一种情形。证书对三种情形各给一个后续局面。
+
+\begin{figure}[!htbp]
+\centering
+\begin{subfigure}[b]{0.235\textwidth}\centering
+\begin{tikzpicture}[scale=0.29]
+\fill[softbg!55!gridgray!45] (0,6) rectangle (7,12);\draw[c4cell] (0,0) grid (7,16);\draw[c4frame] (0,0) rectangle (7,16);\node[c4lab,font=\tiny] at (0.5,-0.45) {1};\node[c4lab,font=\tiny] at (1.5,-0.45) {2};\node[c4lab,font=\tiny] at (2.5,-0.45) {3};\node[c4lab,font=\tiny] at (3.5,-0.45) {4};\node[c4lab,font=\tiny] at (4.5,-0.45) {5};\node[c4lab,font=\tiny] at (5.5,-0.45) {6};\node[c4lab,font=\tiny] at (6.5,-0.45) {7};\draw[black!70,line width=0.7pt] (0,6) -- (7,6) (0,12) -- (7,12);\node[c4lab,font=\tiny,anchor=east] at (-0.12,0.5) {1};\node[c4lab,font=\tiny,anchor=east] at (-0.12,5.5) {6};\node[c4lab,font=\tiny,anchor=east] at (-0.12,6.5) {7};\node[c4lab,font=\tiny,anchor=east] at (-0.12,11.5) {12};\node[c4lab,font=\tiny,anchor=east] at (-0.12,12.5) {13};\node[c4lab,font=\tiny,anchor=east] at (-0.12,15.5) {16};\stW{1}{1}\stB{4}{1}\stW{4}{2}\stB{4}{3}\stW{4}{4}\stB{4}{5}\stW{4}{6}\stB{4}{7}\stW{4}{8}\stB{4}{9}\stW{4}{10}\stB{4}{11}\stW{4}{12}\stB{4}{13}\stW{4}{14}\stB{4}{15}\stW{4}{16}\stB{5}{1}\stW{6}{1}\stB{6}{2}\stW{6}{3}\stB{6}{4}\stW{6}{5}\stB{6}{6}\stB{6}{7}\cellmark{6}{7}
+\end{tikzpicture}
+\caption{$j=0$}
+\end{subfigure}\hfill
+\begin{subfigure}[b]{0.235\textwidth}\centering
+\begin{tikzpicture}[scale=0.29]
+\fill[softbg!55!gridgray!45] (0,6) rectangle (7,12);\draw[c4cell] (0,0) grid (7,16);\draw[c4frame] (0,0) rectangle (7,16);\node[c4lab,font=\tiny] at (0.5,-0.45) {1};\node[c4lab,font=\tiny] at (1.5,-0.45) {2};\node[c4lab,font=\tiny] at (2.5,-0.45) {3};\node[c4lab,font=\tiny] at (3.5,-0.45) {4};\node[c4lab,font=\tiny] at (4.5,-0.45) {5};\node[c4lab,font=\tiny] at (5.5,-0.45) {6};\node[c4lab,font=\tiny] at (6.5,-0.45) {7};\draw[black!70,line width=0.7pt] (0,6) -- (7,6) (0,12) -- (7,12);\node[c4lab,font=\tiny,anchor=east] at (-0.12,0.5) {1};\node[c4lab,font=\tiny,anchor=east] at (-0.12,5.5) {6};\node[c4lab,font=\tiny,anchor=east] at (-0.12,6.5) {7};\node[c4lab,font=\tiny,anchor=east] at (-0.12,11.5) {12};\node[c4lab,font=\tiny,anchor=east] at (-0.12,12.5) {13};\node[c4lab,font=\tiny,anchor=east] at (-0.12,15.5) {16};\stW{1}{1}\stB{4}{1}\stW{4}{2}\stB{4}{3}\stW{4}{4}\stB{4}{5}\stW{4}{6}\stB{4}{7}\stW{4}{8}\stB{4}{9}\stW{4}{10}\stB{4}{11}\stW{4}{12}\stB{4}{13}\stW{4}{14}\stB{4}{15}\stW{4}{16}\stB{5}{1}\stW{6}{1}\stB{6}{2}\stW{6}{3}\stB{6}{4}\stW{6}{5}\stB{6}{6}\stW{6}{7}\stB{6}{8}\stB{6}{9}\cellmark{6}{9}
+\end{tikzpicture}
+\caption{$j=1$}
+\end{subfigure}\hfill
+\begin{subfigure}[b]{0.235\textwidth}\centering
+\begin{tikzpicture}[scale=0.29]
+\fill[softbg!55!gridgray!45] (0,6) rectangle (7,12);\draw[c4cell] (0,0) grid (7,16);\draw[c4frame] (0,0) rectangle (7,16);\node[c4lab,font=\tiny] at (0.5,-0.45) {1};\node[c4lab,font=\tiny] at (1.5,-0.45) {2};\node[c4lab,font=\tiny] at (2.5,-0.45) {3};\node[c4lab,font=\tiny] at (3.5,-0.45) {4};\node[c4lab,font=\tiny] at (4.5,-0.45) {5};\node[c4lab,font=\tiny] at (5.5,-0.45) {6};\node[c4lab,font=\tiny] at (6.5,-0.45) {7};\draw[black!70,line width=0.7pt] (0,6) -- (7,6) (0,12) -- (7,12);\node[c4lab,font=\tiny,anchor=east] at (-0.12,0.5) {1};\node[c4lab,font=\tiny,anchor=east] at (-0.12,5.5) {6};\node[c4lab,font=\tiny,anchor=east] at (-0.12,6.5) {7};\node[c4lab,font=\tiny,anchor=east] at (-0.12,11.5) {12};\node[c4lab,font=\tiny,anchor=east] at (-0.12,12.5) {13};\node[c4lab,font=\tiny,anchor=east] at (-0.12,15.5) {16};\stW{1}{1}\stB{4}{1}\stW{4}{2}\stB{4}{3}\stW{4}{4}\stB{4}{5}\stW{4}{6}\stB{4}{7}\stW{4}{8}\stB{4}{9}\stW{4}{10}\stB{4}{11}\stW{4}{12}\stB{4}{13}\stW{4}{14}\stB{4}{15}\stW{4}{16}\stB{5}{1}\stW{6}{1}\stB{6}{2}\stW{6}{3}\stB{6}{4}\stW{6}{5}\stB{6}{6}\stW{6}{7}\stB{6}{8}\stW{6}{9}\stB{6}{10}\stB{6}{11}\cellmark{6}{11}
+\end{tikzpicture}
+\caption{$j=2$}
+\end{subfigure}\hfill
+\begin{subfigure}[b]{0.235\textwidth}\centering
+\begin{tikzpicture}[scale=0.29]
+\fill[softbg!55!gridgray!45] (0,6) rectangle (7,12);\draw[c4cell] (0,0) grid (7,16);\draw[c4frame] (0,0) rectangle (7,16);\node[c4lab,font=\tiny] at (0.5,-0.45) {1};\node[c4lab,font=\tiny] at (1.5,-0.45) {2};\node[c4lab,font=\tiny] at (2.5,-0.45) {3};\node[c4lab,font=\tiny] at (3.5,-0.45) {4};\node[c4lab,font=\tiny] at (4.5,-0.45) {5};\node[c4lab,font=\tiny] at (5.5,-0.45) {6};\node[c4lab,font=\tiny] at (6.5,-0.45) {7};\draw[black!70,line width=0.7pt] (0,6) -- (7,6) (0,12) -- (7,12);\node[c4lab,font=\tiny,anchor=east] at (-0.12,0.5) {1};\node[c4lab,font=\tiny,anchor=east] at (-0.12,5.5) {6};\node[c4lab,font=\tiny,anchor=east] at (-0.12,6.5) {7};\node[c4lab,font=\tiny,anchor=east] at (-0.12,11.5) {12};\node[c4lab,font=\tiny,anchor=east] at (-0.12,12.5) {13};\node[c4lab,font=\tiny,anchor=east] at (-0.12,15.5) {16};\stW{1}{1}\stB{4}{1}\stW{4}{2}\stB{4}{3}\stW{4}{4}\stB{4}{5}\stW{4}{6}\stB{4}{7}\stW{4}{8}\stB{4}{9}\stW{4}{10}\stB{4}{11}\stW{4}{12}\stB{4}{13}\stW{4}{14}\stB{4}{15}\stW{4}{16}\stB{5}{1}\stW{6}{1}\stB{6}{2}\stW{6}{3}\stB{6}{4}\stW{6}{5}\stB{6}{6}\stW{6}{7}\stB{6}{8}\stW{6}{9}\stB{6}{10}\stW{6}{11}\stB{6}{12}\stB{6}{13}\cellmark{6}{13}
+\end{tikzpicture}
+\caption{$j=3$}
+\end{subfigure}
+\caption{余手入块，$H=16$，块有六行。着法是 $\mv{4}^{15}\,\mv{15}\,\mv{6}^{6}\,\mv{6}^{2j}\,\mv{4}\,\mv{6}$：白方占了中柱的最后一格，黑方得到一手自由的棋，下在第~$6$~列（金框）。(a) $j=0$，余手在块的第一行。(b)、(c) $j=1,2$，余手在块内。(d) $j=3$，白方已经爬过整个块，余手在块上面的第一行。}
+\label{fig:entry}
+\end{figure}
+
+\begin{definition}[余手入块的三种情形]
+\label{def:entry}
+设第~$c$~列停在块里，$n_c=6$。黑方在这列下一颗余手以后，新的模式是：
+\begin{enumerate}[label=(\Alph*)]
+  \item 余手在块的第一行：$n_c=7$，$(c,7)$ 为黑，仍停在块里。
+  \item 余手在块上面的第一行：白方已爬过整个块，$n_c=11$，块里白方占第 $7$、$9$ 行，$(c,11)$ 为黑。
+  \item 余手在块内：块里的花纹在余手处换了先后，下面是“白、黑”，从余手起是“黑、白”。这样的列称为\emph{混合列}。它记为 $n_c=7$，块里的四格都算作白方可占，都不算已知。
+\end{enumerate}
+\end{definition}
+
+混合列里黑方的棋子有一半是知道的，但它们的行号随余手的位置变动，不能当作已知的格子使用。能用的只有下面三条，它们在每一种余手位置上都成立。
+
+\begin{lemma}[混合列里黑方可用的格子]
+\label{lem:mixed}
+设第~$c$~列是混合列，余手在块的第 $e+1$ 行，$e$ 是偶数，$2\le e\le 2+2k$。
+\begin{enumerate}[label=(\roman*)]
+  \item 块的第二行 $(c,8)$ 是黑子。它可用于在第 $10$ 行或以下的线。
+  \item 设模型上一条完全在块里的线经过 $(c,9)$，另有两格是已越过块的非混合列里的黑子，只缺一格 $(c_1,t)$。那么把这条线上移 $e-2$ 行，它在真棋盘上仍完全在块里，并且只缺 $(c_1,t+e-2)$ 一格。
+  \item 第~$c$~列走出块以后，块的倒数第二行与块上面的第一行都是黑子。它们可用于第 $8$ 行或以上的线，在模型上是 $(c,9)$ 与 $(c,11)$。
+\end{enumerate}
+\leanref{C4W7.Block.bl_real, C4W7.Block.bx_real, C4W7.Block.bu_real}
+\end{lemma}
+
+证明在附录~\ref{app:entry}。第 (ii) 条给出的威胁格在块的中间，它的行号不确定，所以只用来说明白方走不出块，不减少 $P$ 里的格子。
+
+余手也可以下进 $n_c=7$、停在块里的列，压在黑方自己的子上，讨论与上面平行。证书里只有一份用到它，即中柱只剩一格、白方下第~$1$~列的那份，共用了 $18$ 次；规则与证明也放在附录~\ref{app:entry}。
+
+\subsection{威胁格在块上面的第一行}
+\label{sec:toprow}
+
+叶子的判定照搬\cref{thm:wait,thm:wait2}，$P$、$N$ 与 $U_f$ 都在模型上取，$H=14+2k$ 的顶行位置已知，所以用\cref{prop:fixed} 的证明里说的只管一种高度的规则。只有一种情形需要多检查一条线。
+
+威胁在偶列时，锚列 $m$ 是开的偶列，威胁格 $(m,t)$ 下面的一格 $(m,t-1)$ 可能压在白方自己的子上，是新的潜在例外格。若 $t=11$，即威胁格恰好在块上面的第一行，这个例外格就在块的最后一行，\cref{lem:blockcov} 对它不成立。\cref{prop:fold} 的证明于是漏掉一种线：四格都在块里，经过真棋盘上的 $(m,10+2k)$。这时线的最低一行至少是第 $7+2k$ 行。最低一行更高的线可以下移 $2k$ 行，仍由模型管住；剩下的是最低一行恰为第 $7+2k$ 行的斜线。
+
+\begin{proposition}[补充的检查]
+\label{prop:toprow}
+设叶子用\cref{thm:wait2}，威胁格在 $(m,11)$。令
+\[
+  P'=P\cup\{(c,7): c\ne m,\ n_c=7,\ (c,7)\text{ 是黑子，第 }c\text{ 列已翻转}\}.
+\]
+如果除\cref{thm:wait2} 的条件外，模型上没有最低一行为第 $7$ 行、含于 $P'$ 并经过 $(m,10)$ 的斜线，并且在余手表的每一步之后都是如此，那么\cref{thm:wait2} 的结论对每个 $k$ 成立。
+\lean{C4W7.Block.UpOK}
+\end{proposition}
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}[scale=0.36]
+\fill[softbg!55!gridgray!45] (0,6) rectangle (7,10);\draw[c4cell] (0,0) grid (7,14);\draw[c4frame] (0,0) rectangle (7,14);\node[c4lab,font=\tiny] at (0.5,-0.45) {1};\node[c4lab,font=\tiny] at (1.5,-0.45) {2};\node[c4lab,font=\tiny] at (2.5,-0.45) {3};\node[c4lab,font=\tiny] at (3.5,-0.45) {4};\node[c4lab,font=\tiny] at (4.5,-0.45) {5};\node[c4lab,font=\tiny] at (5.5,-0.45) {6};\node[c4lab,font=\tiny] at (6.5,-0.45) {7};\draw[black!70,line width=0.7pt] (0,6) -- (7,6) (0,10) -- (7,10);\node[c4lab,font=\tiny,anchor=east] at (-0.12,0.5) {1};\node[c4lab,font=\tiny,anchor=east] at (-0.12,5.5) {6};\node[c4lab,font=\tiny,anchor=east] at (-0.12,6.5) {7};\node[c4lab,font=\tiny,anchor=east] at (-0.12,9.5) {10};\node[c4lab,font=\tiny,anchor=east] at (-0.12,10.5) {11};\node[c4lab,font=\tiny,anchor=east] at (-0.12,13.5) {14};\stW{1}{1}\stW{3}{1}\stB{3}{2}\stB{4}{1}\stW{4}{2}\stB{4}{3}\stW{4}{4}\stB{4}{5}\stW{4}{6}\stB{4}{7}\stW{4}{8}\stB{4}{9}\stW{4}{10}\stB{4}{11}\stW{4}{12}\stB{4}{13}\stW{4}{14}\stB{5}{1}\stW{5}{2}\stB{5}{3}\stW{5}{4}\stB{5}{5}\stW{5}{6}\stB{5}{7}\stW{5}{8}\stB{5}{9}\stW{5}{10}\stB{5}{11}\stW{5}{12}\stB{5}{13}\stW{5}{14}\stW{6}{1}\stB{6}{2}\stW{6}{3}\stB{6}{4}\stW{6}{5}\stB{6}{6}\stW{6}{7}\stB{6}{8}\stW{6}{9}\stB{6}{10}\stB{6}{11}\stB{6}{12}\thr{7}{11}\pw{7}{10}\pw{7}{9}\lossline{4}{7}{7}{10}
+\end{tikzpicture}\hspace{20mm}
+\begin{tikzpicture}[scale=0.36]
+\fill[softbg!55!gridgray!45] (0,6) rectangle (7,12);\draw[c4cell] (0,0) grid (7,16);\draw[c4frame] (0,0) rectangle (7,16);\node[c4lab,font=\tiny] at (0.5,-0.45) {1};\node[c4lab,font=\tiny] at (1.5,-0.45) {2};\node[c4lab,font=\tiny] at (2.5,-0.45) {3};\node[c4lab,font=\tiny] at (3.5,-0.45) {4};\node[c4lab,font=\tiny] at (4.5,-0.45) {5};\node[c4lab,font=\tiny] at (5.5,-0.45) {6};\node[c4lab,font=\tiny] at (6.5,-0.45) {7};\draw[black!70,line width=0.7pt] (0,6) -- (7,6) (0,12) -- (7,12);\node[c4lab,font=\tiny,anchor=east] at (-0.12,0.5) {1};\node[c4lab,font=\tiny,anchor=east] at (-0.12,5.5) {6};\node[c4lab,font=\tiny,anchor=east] at (-0.12,6.5) {7};\node[c4lab,font=\tiny,anchor=east] at (-0.12,11.5) {12};\node[c4lab,font=\tiny,anchor=east] at (-0.12,12.5) {13};\node[c4lab,font=\tiny,anchor=east] at (-0.12,15.5) {16};\stW{1}{1}\stW{3}{1}\stB{3}{2}\stB{4}{1}\stW{4}{2}\stB{4}{3}\stW{4}{4}\stB{4}{5}\stW{4}{6}\stB{4}{7}\stW{4}{8}\stB{4}{9}\stW{4}{10}\stB{4}{11}\stW{4}{12}\stB{4}{13}\stW{4}{14}\stB{4}{15}\stW{4}{16}\stB{5}{1}\stW{5}{2}\stB{5}{3}\stW{5}{4}\stB{5}{5}\stW{5}{6}\stB{5}{7}\stW{5}{8}\stB{5}{9}\stW{5}{10}\stB{5}{11}\stW{5}{12}\stB{5}{13}\stW{5}{14}\stB{5}{15}\stW{5}{16}\stW{6}{1}\stB{6}{2}\stW{6}{3}\stB{6}{4}\stW{6}{5}\stB{6}{6}\stW{6}{7}\stB{6}{8}\stW{6}{9}\stB{6}{10}\stW{6}{11}\stB{6}{12}\stB{6}{13}\stB{6}{14}\thr{7}{13}\pw{7}{12}\pw{7}{11}\lossline{4}{9}{7}{12}
+\end{tikzpicture}
+\caption{威胁格在块上面的第一行。左：模型；右：$k=1$ 的真棋盘 $H=16$。白方在第~$7$~列下到威胁格下面的两格（虚线圈），上面的一颗压在白方自己的子上。红色虚线是要补查的斜线。这里它在中柱上的一格是黑子，白方连不成。棋子是\cref{fig:model} 的局面。}
+\label{fig:toprow}
+\end{figure}
+
+$P'$ 多出来的格子有简单的来历。一列以黑子进入块、又在块里翻转过，它在块里的先后可能换过一次，于是真棋盘上块的倒数第四行可能归白方，而模型的第 $7$ 行画的是黑子。证明在附录~\ref{app:toprow}。
+
+\subsection{正确性与结论}
+\label{sec:stageone}
+
+\begin{theorem}[带块的证书的正确性]
+\label{thm:blocksound}
+设一张带块的图通过上述检查。则对每个 $k\ge0$，在高 $H=14+2k$ 的棋盘上，符合图中任一结点、轮到白方走而白方没有四连的局面，都是黑方必胜。
+\lean{C4W7.Check78Sound.check78All_sound}
+\end{theorem}
+
+\begin{proof}
+固定 $k$，对真棋盘上的空格数归纳，同时处理所有结点。黑方已有四连时无须再证。叶子由\cref{prop:double,thm:wait,thm:wait2,prop:toprow} 处理，$P$ 与 $N$ 在模型上取，由\cref{prop:fold} 与\cref{lem:blackline} 搬到真棋盘上。
+
+设结点不是叶子，白方落子于第~$c$~列。由\cref{prop:fold} 与结点上的检查，这一着没有连成四子。
+\begin{enumerate}[label=(\arabic*),nosep]
+  \item 白方的一着属于 (a)、(b) 或 (c)：图中存有黑方的应着。应着是余手入块时，黑方按真棋盘的情形取三个后续局面之一。应着之后的局面符合后续结点，空格少了两个，用归纳假设。
+  \item 否则黑方可以压在上面，压上以后或者连成四子（白方下到了威胁格的下面），或者局面仍符合同一个结点，空格少了两个，用归纳假设。\qedhere
+\end{enumerate}
+\end{proof}
+
+归纳只对一个量进行，即真棋盘上的空格数，所以图里结点的先后次序不起作用。Lean 中的定理对一般的模型高度 $T$ 与块的位置陈述，证书都取 $T=14$、块在第 $7$ 至 $10$ 行。
+
+\begin{theorem}[中柱只剩一格，或已满]
+\label{thm:oneleft}
+设 $H\ge14$ 为偶数。
+\begin{enumerate}[label=(\roman*),nosep]
+  \item 对 $w\in\{1,2,3\}$，$\play(T_{H-1},w,\W)$ 是黑方必胜。\hfill\leanref{C4W7.Stage123Top.OneLeft.won}
+  \item $T_H$ 是黑方必胜。\hfill\leanref{C4W7.Stage123Certs.won_full_ge14}
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+四份证书各管一个局面，结点数依次是 $73{,}079$、$78{,}964$、$33{,}794$（$w=1,2,3$）与 $24{,}854$（中柱已满）。模型上中柱有 $13$ 颗或 $14$ 颗棋子，块里黑白相间，它代表真棋盘上 $13+2k$ 颗或 $14+2k$ 颗棋子的中柱。用\cref{thm:blocksound}。
+\end{proof}
+
+这四份证书一共 $210{,}691$ 个局面，比 $H=12$ 上对应的四份（$2{,}823{,}564$ 个）还小得多，却管住了所有更高的棋盘。
+
+\section{中柱成对：对中柱的余量归纳}
+\label{sec:pair}
+
+余下的局面是 $\play(T_n,w,\W)$，其中 $n$ 是奇数，$11\le n\le H-3$。中柱还剩三格以上，白方随时可以回到中柱。如果把“白方下中柱、黑方压上”当作普通的着法写进图里，中柱每长高两行就得到新的局面，图不会是有限的。
+
+办法是换一个角度看这两颗棋子。中柱上的花纹不变，多出来的两行正好可以并入块里。于是新的局面属于原来的同一族，只是中柱的余量 $H-n$ 少了 $2$，可以归纳。归纳的起点是中柱只剩一格，它已经由\cref{thm:oneleft} 那一类证书解决。本节先处理 $n\ge13$，再处理 $n=11$。
+
+\subsection{顶行不封的模型}
+\label{sec:opentop}
+
+中柱剩三格以上时，天花板离中柱的顶有多远也不确定，所以模型不再规定顶行。取 $18$ 行的模型，块仍是第 $7$ 至 $10$ 行，真棋盘上的块仍占第 $7$ 至 $10+2k$ 行，而高度 $H$ 可以是满足 $H\ge16+2k$ 的任意偶数。各列的已知高度不超过 $14$，只有一处例外：白方把一列下到第 $14$ 行时，黑方可以再压一颗。已知高度达到 $14$ 的列自动封住。符合的定义与\cref{def:blockpattern} 相同，只是已知部分以上不再有固定的顶。
+
+\begin{proposition}
+\label{prop:opentop}
+对顶行不封的模型，\cref{prop:fold} 与\cref{lem:blackline} 照样成立。
+\leanref{C4W7.Block.cov_top}
+\end{proposition}
+
+\begin{proof}
+两个证明都没有用到顶行，只需说明 $18$ 行的模型够用。例外子或者在已知部分里，或者在一列已知部分的上面一格、压在已知的白子上；已知高度为 $15$ 的列以黑子收顶，所以例外子对应到模型以后不高于第 $15$ 行，经过它的线不高于第 $18$ 行。威胁格按规定不高于模型的第 $16$ 行，$H\ge16+2k$ 保证它的对应格在棋盘内。
+\end{proof}
+
+因为顶行未知，叶子上用的是\cref{sec:above} 里管住所有高度的规则。用尽的列在已知部分以上归白方的是偶数行：最后一格在第 $H$ 行，是白子。
+
+\subsection{成对与下移两行}
+\label{sec:lower}
+
+设 $S$ 是顶行不封的模型上的一个模式，中柱是开的，$n_4=13$，并且从开局起没有动过先后，即从下往上黑白相间。真棋盘上中柱有 $13+2k$ 颗棋子。白方下中柱，黑方压在上面，中柱有 $15+2k=13+2(k+1)$ 颗。现在把真棋盘的块改取为第 $7$ 至 $12+2k$ 行，相当于用 $k+1$ 代替 $k$。中柱在新的写法下仍是 $n_4=13$。别的列一颗棋子也没有动，只是换了写法：
+
+\begin{definition}[下移两行]
+\label{def:lower}
+$S$ 的\emph{下移} $S^{\downarrow}$ 对每条列 $c\ne4$ 这样规定：
+\begin{enumerate}[label=(\roman*)]
+  \item 若 $n_c\le7$，这列不变；
+  \item 若 $n_c\ge12$，模型第 $11$、$12$ 行的两颗棋子必须接着块里的花纹（$(c,7)$ 为黑时还要求 $n_c\ge13$，$(c,13)$ 为黑）；去掉这两行，上面的棋子下移两行，$n_c$ 减 $2$；
+  \item 在 (ii) 中，如果去掉以后块的上面已经没有白方走出块的那颗子，即 $(c,7)$ 为白而 $n_c=12$，或 $(c,7)$ 为黑而 $n_c=13$，那么这列改记为停在块里，已知高度分别是 $6$ 与 $7$。
+\end{enumerate}
+中柱不变；用尽的列去掉两行以后，按已知部分以上的花纹把已知高度补回 $14$。如果有一条列不满足要求，$S^{\downarrow}$ 就没有定义。
+\lean{C4W7.Block.LowS}
+\end{definition}
+
+\begin{figure}[!htbp]
+\centering
+\begin{subfigure}[b]{0.3\textwidth}\centering
+\begin{tikzpicture}[scale=0.31]
+\fill[softbg!55!gridgray!45] (0,6) rectangle (7,10);\draw[c4cell] (0,0) grid (7,16);\draw[c4frame] (0,0) rectangle (7,16);\node[c4lab,font=\tiny] at (0.5,-0.45) {1};\node[c4lab,font=\tiny] at (1.5,-0.45) {2};\node[c4lab,font=\tiny] at (2.5,-0.45) {3};\node[c4lab,font=\tiny] at (3.5,-0.45) {4};\node[c4lab,font=\tiny] at (4.5,-0.45) {5};\node[c4lab,font=\tiny] at (5.5,-0.45) {6};\node[c4lab,font=\tiny] at (6.5,-0.45) {7};\draw[black!70,line width=0.7pt] (0,6) -- (7,6) (0,10) -- (7,10);\node[c4lab,font=\tiny,anchor=east] at (-0.12,0.5) {1};\node[c4lab,font=\tiny,anchor=east] at (-0.12,5.5) {6};\node[c4lab,font=\tiny,anchor=east] at (-0.12,6.5) {7};\node[c4lab,font=\tiny,anchor=east] at (-0.12,9.5) {10};\node[c4lab,font=\tiny,anchor=east] at (-0.12,10.5) {11};\node[c4lab,font=\tiny,anchor=east] at (-0.12,15.5) {16};\stB{1}{1}\stW{2}{1}\stW{2}{2}\stW{3}{1}\stB{3}{2}\stW{3}{3}\stB{3}{4}\stB{4}{1}\stW{4}{2}\stB{4}{3}\stW{4}{4}\stB{4}{5}\stW{4}{6}\stB{4}{7}\stW{4}{8}\stB{4}{9}\stW{4}{10}\stB{4}{11}\stW{4}{12}\stB{4}{13}\stB{6}{1}\stB{6}{2}\stW{6}{3}\stB{6}{4}\stW{6}{5}\stB{6}{6}\stW{6}{7}\stB{6}{8}\stW{6}{9}\stB{6}{10}\stW{6}{11}\stB{6}{12}\stB{6}{13}\stW{7}{1}\stW{7}{2}\stW{7}{3}\stB{7}{4}
+\end{tikzpicture}
+\caption{成对以前，$k=0$}
+\end{subfigure}\hfill
+\begin{subfigure}[b]{0.3\textwidth}\centering
+\begin{tikzpicture}[scale=0.31]
+\fill[softbg!55!gridgray!45] (0,6) rectangle (7,12);\draw[c4cell] (0,0) grid (7,16);\draw[c4frame] (0,0) rectangle (7,16);\node[c4lab,font=\tiny] at (0.5,-0.45) {1};\node[c4lab,font=\tiny] at (1.5,-0.45) {2};\node[c4lab,font=\tiny] at (2.5,-0.45) {3};\node[c4lab,font=\tiny] at (3.5,-0.45) {4};\node[c4lab,font=\tiny] at (4.5,-0.45) {5};\node[c4lab,font=\tiny] at (5.5,-0.45) {6};\node[c4lab,font=\tiny] at (6.5,-0.45) {7};\draw[black!70,line width=0.7pt] (0,6) -- (7,6) (0,12) -- (7,12);\node[c4lab,font=\tiny,anchor=east] at (-0.12,0.5) {1};\node[c4lab,font=\tiny,anchor=east] at (-0.12,5.5) {6};\node[c4lab,font=\tiny,anchor=east] at (-0.12,6.5) {7};\node[c4lab,font=\tiny,anchor=east] at (-0.12,11.5) {12};\node[c4lab,font=\tiny,anchor=east] at (-0.12,12.5) {13};\node[c4lab,font=\tiny,anchor=east] at (-0.12,15.5) {16};\stB{1}{1}\stW{2}{1}\stW{2}{2}\stW{3}{1}\stB{3}{2}\stW{3}{3}\stB{3}{4}\stB{4}{1}\stW{4}{2}\stB{4}{3}\stW{4}{4}\stB{4}{5}\stW{4}{6}\stB{4}{7}\stW{4}{8}\stB{4}{9}\stW{4}{10}\stB{4}{11}\stW{4}{12}\stB{4}{13}\stW{4}{14}\stB{4}{15}\stB{6}{1}\stB{6}{2}\stW{6}{3}\stB{6}{4}\stW{6}{5}\stB{6}{6}\stW{6}{7}\stB{6}{8}\stW{6}{9}\stB{6}{10}\stW{6}{11}\stB{6}{12}\stB{6}{13}\stW{7}{1}\stW{7}{2}\stW{7}{3}\stB{7}{4}\cellmark{4}{14}\cellmark{4}{15}
+\end{tikzpicture}
+\caption{成对以后，$k=1$}
+\end{subfigure}\hfill
+\begin{subfigure}[b]{0.3\textwidth}\centering
+\begin{tikzpicture}[scale=0.31]
+\fill[softbg!55!gridgray!45] (0,6) rectangle (7,10);\draw[c4cell] (0,0) grid (7,16);\draw[c4frame] (0,0) rectangle (7,16);\node[c4lab,font=\tiny] at (0.5,-0.45) {1};\node[c4lab,font=\tiny] at (1.5,-0.45) {2};\node[c4lab,font=\tiny] at (2.5,-0.45) {3};\node[c4lab,font=\tiny] at (3.5,-0.45) {4};\node[c4lab,font=\tiny] at (4.5,-0.45) {5};\node[c4lab,font=\tiny] at (5.5,-0.45) {6};\node[c4lab,font=\tiny] at (6.5,-0.45) {7};\draw[black!70,line width=0.7pt] (0,6) -- (7,6) (0,10) -- (7,10);\node[c4lab,font=\tiny,anchor=east] at (-0.12,0.5) {1};\node[c4lab,font=\tiny,anchor=east] at (-0.12,5.5) {6};\node[c4lab,font=\tiny,anchor=east] at (-0.12,6.5) {7};\node[c4lab,font=\tiny,anchor=east] at (-0.12,9.5) {10};\node[c4lab,font=\tiny,anchor=east] at (-0.12,10.5) {11};\node[c4lab,font=\tiny,anchor=east] at (-0.12,15.5) {16};\stB{1}{1}\stW{2}{1}\stW{2}{2}\stW{3}{1}\stB{3}{2}\stW{3}{3}\stB{3}{4}\stB{4}{1}\stW{4}{2}\stB{4}{3}\stW{4}{4}\stB{4}{5}\stW{4}{6}\stB{4}{7}\stW{4}{8}\stB{4}{9}\stW{4}{10}\stB{4}{11}\stW{4}{12}\stB{4}{13}\stB{6}{1}\stB{6}{2}\stW{6}{3}\stB{6}{4}\stW{6}{5}\stB{6}{6}\stW{6}{7}\stB{6}{8}\stW{6}{9}\stB{6}{10}\stB{6}{11}\stW{7}{1}\stW{7}{2}\stW{7}{3}\stB{7}{4}
+\end{tikzpicture}
+\caption{模型上的 $S^{\downarrow}$}
+\end{subfigure}
+\caption{中柱成对，$H=16$。着法是 $\mv{4}^{13}\,\mv{367}\,\mv{6}^{4}\,\mv{32633}\,\mv{6}^{6}\,\mv{762177}$，然后白方下第~$4$~列，黑方压上（金框）。(a) 成对以前，$k=0$，块是第 $7$ 至 $10$ 行。(b) 成对以后，$k=1$，块改取第 $7$ 至 $12$ 行，别的列一颗棋子也没有动。(c) 把 (b) 写回模型，得到 $S^{\downarrow}$：第~$6$~列比 (a) 矮两行，其余与 (a) 相同。}
+\label{fig:pair}
+\end{figure}
+
+\begin{lemma}[成对]
+\label{lem:pair}
+设真棋盘高 $H$，局面以 $k$ 符合 $S$，$S^{\downarrow}$ 有定义，白方下中柱而黑方压在上面。则得到的局面以 $k+1$ 符合 $S^{\downarrow}$：
+\begin{enumerate}[label=(\alph*),nosep]
+  \item 若 $H\ge16+2(k+1)$，按顶行不封的模型符合；
+  \item 若 $H=16+2k=14+2(k+1)$，按\cref{sec:block} 里 $14$ 行的模型符合。
+\end{enumerate}
+\leanref{C4W7.Block.LowS.matches}
+\end{lemma}
+
+证明是逐列核对，放在附录~\ref{app:lower}。情形 (b) 里中柱恰好只剩一格。两种情形之间没有空隙：$H\ge16+2k$ 且 $H$ 是偶数，不是 (b) 就是 (a)。
+
+\subsection{中柱十三颗以上}
+\label{sec:mid}
+
+处理 $n\ge13$ 的证书是顶行不封的带块的图。结点与应着照\cref{sec:blocknodes}，另外多一种应着：
+\begin{itemize}[nosep]
+  \item 白方在中柱落子，$n_4=13$ 而中柱是开的，黑方压在上面。这时要求 $S^{\downarrow}$ 有定义，并且
+  \begin{enumerate}[label=(\alph*),nosep]
+    \item $S^{\downarrow}$ 是这张图的一个结点；
+    \item $S^{\downarrow}$ 也是某张已经验证过的、$14$ 行模型的图里的一个结点。
+  \end{enumerate}
+\end{itemize}
+查找时容许镜像，也容许找到的结点比 $S^{\downarrow}$ 多封几条列：封的列允许多出若干对“白、黑”，开的列是它的特例，所以多封几条列的模式涵盖更多的局面。
+
+\begin{theorem}[带成对的证书的正确性]
+\label{thm:pairsound}
+设一张顶行不封的图通过上述检查，它引用的 $14$ 行模型的图都通过\cref{sec:block} 的检查。则对每个 $k\ge0$ 与每个偶数 $H\ge16+2k$，在高 $H$ 的棋盘上以 $k$ 符合图中任一结点、轮到白方走而白方没有四连的局面，都是黑方必胜。
+\lean{C4W7.Check1213Sound.check12All_sound}
+\end{theorem}
+
+\begin{proof}
+对真棋盘上的空格数归纳，同时处理所有的 $k$、$H$ 与所有结点。除成对以外，论证与\cref{thm:blocksound} 相同。设白方下中柱，黑方压上。由\cref{lem:pair}，新的局面以 $k+1$ 符合 $S^{\downarrow}$。若 $H=16+2k$，用 (b) 与\cref{thm:blocksound}，黑方必胜。否则 $H\ge16+2(k+1)$，由 (a)，$S^{\downarrow}$ 是图中的结点，而空格少了两个，用归纳假设。
+\end{proof}
+
+$S^{\downarrow}$ 可以就是 $S$ 自己，例如中柱以外的列都不超过第 $7$ 行时。归纳照样成立，因为减少的是真棋盘上的空格，不是结点的编号。
+
+\begin{theorem}
+\label{thm:mid}
+设 $H\ge16$ 为偶数，$n$ 是奇数，$13\le n\le H-3$，$w\in\{1,2,3\}$。则 $\play(T_n,w,\W)$ 是黑方必胜。
+\lean{C4W7.Stage123Top.Mid13.won}
+\end{theorem}
+
+\begin{proof}
+令 $k=(n-13)/2$，则 $H\ge16+2k$，而 $T_n$ 以 $k$ 符合中柱 $n_4=13$、别处全空的模式。三份证书各管一个 $w$，用\cref{thm:pairsound}。
+\end{proof}
+
+三份证书里，成对这种应着分别用了 $716$、$1{,}065$、$523$ 次（$w=1,2,3$）。它们要引用的、中柱只剩一格的局面，有些不在\cref{thm:oneleft} 的三份证书里，为此另有几份证书，内容是一列这样的局面，称为\emph{附表}。
+
+\subsection{中柱十一颗}
+\label{sec:eleven}
+
+$n=11$ 时中柱只比块高出一行，写不进 $n_4=13$ 的模型。但是中柱的高度固定，可以回到\cref{sec:above} 的逐格记录：取上界 $K=12$，中柱恰有 $11$ 颗。应着多一种：白方下中柱的第 $12$ 颗，黑方压上第 $13$ 颗。此后中柱有 $13$ 颗，改用带块的写法，$k=0$，把真棋盘的第 $7$ 至 $10$ 行看成块。
+
+\begin{definition}[改写成带块的模式]
+\label{def:rewrite}
+设 $S$ 是逐格记录的模式，中柱是开的，$n_4=11$。成对以后中柱 $n_4=13$，别的列这样改写：
+\begin{enumerate}[label=(\roman*)]
+  \item $n_c\le6$ 的列不变；
+  \item $7\le n_c\le11$、从第 $7$ 行起黑白相间而白方尚未走出块的列，记为停在块里，已知高度是 $7$（$(c,7)$ 为黑）或 $6$（$(c,7)$ 为白）；
+  \item 第 $7$ 至 $9$ 行是“白、黑、黑”而以后相间的列，说明黑方在块的第三行下过余手，记为混合列；如果尚未走出块，已知高度记为 $7$；
+  \item 块里四颗相间而已走出块的列，以及用尽的列，原样保留，其中用尽的列把已知高度补到 $14$。
+\end{enumerate}
+其余的花纹不能改写，成对就不能用。
+\lean{C4W7.Block.LowS13}
+\end{definition}
+
+改写只是丢掉一些信息，例如停在块里的列爬了多高，所以局面仍符合改写后的模式。
+
+\begin{theorem}
+\label{thm:elevensound}
+设一张这样的图通过检查，并且成对以后改写得到的每个模式，既是某张通过检查的、顶行不封的图的结点，又是某张通过检查的、$14$ 行模型的图的结点。则对每个偶数 $H\ge14$，符合图中任一结点、轮到白方走而白方没有四连的局面，都是黑方必胜。
+\lean{C4W7.Check1213Sound.check13All_sound}
+\end{theorem}
+
+\begin{proof}
+成对以外的部分与\cref{thm:sound} 相同，$K=12$，$H\ge14$。成对以后中柱有 $13$ 颗棋子。若 $H=14$，中柱只剩一格，用\cref{thm:blocksound}；若 $H\ge16$，用\cref{thm:pairsound}，$k=0$。
+\end{proof}
+
+\begin{theorem}
+\label{thm:eleven}
+设 $H\ge14$ 为偶数，$w\in\{1,2,3\}$。则 $\play(T_{11},w,\W)$ 是黑方必胜。
+\lean{C4W7.Stage123Top.Mid11.won}
+\end{theorem}
+
+\begin{proof}
+三份证书各管一个 $w$，用\cref{thm:elevensound}。
+\end{proof}
+
+\subsection{三个阶段}
+\label{sec:stages}
+
+按依赖的先后，\cref{sec:block,sec:pair} 的证书分成三个阶段，每个阶段只引用更早的阶段（\cref{fig:stages}）。
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw=primary!70,rounded corners=2pt,fill=softbg,inner sep=4pt,align=center,font=\footnotesize,minimum width=43mm},
+  aux/.style={box,draw=black!40,fill=black!3},
+  arr/.style={-{Stealth[length=2mm]},draw=black!60}]
+\node[font=\footnotesize\bfseries,text=primary] at (0,1.12) {第一阶段（$14$ 行模型）};
+\node[font=\footnotesize\bfseries,text=primary] at (5.6,1.12) {第二阶段（顶行不封）};
+\node[font=\footnotesize\bfseries,text=primary] at (11.0,1.12) {第三阶段（逐格记录）};
+\node[box] (F) at (0,-2.62) {中柱已满，$1$ 份};
+\node[box] (O) at (0,0) {$n=H-1$，$3$ 份};
+\node[aux] (X) at (0,-1.4) {中柱只剩一格的附表\\$5$ 份};
+\node[box] (M) at (5.6,0) {$13\le n\le H-3$，$3$ 份\\对中柱的余量归纳};
+\node[aux] (Y) at (5.6,-1.4) {$n_4=13$ 的附表\\$3$ 份，同样归纳};
+\node[box,minimum width=36mm] (E) at (11.0,-0.7) {$n=11$，$3$ 份};
+\draw[arr] (O.east)--(M.west); \draw[arr] (X.east)--(M.south west); \draw[arr] (O.south east)--(Y.north west); \draw[arr] (X.east)--(Y.west);
+\draw[arr] (M.east)--(E.west); \draw[arr] (Y.east)--(E.south west);
+\draw[arr] (X.south) -- ++(0,-0.27) -| (E.south);
+\draw[arr] (O.north) -- ++(0,0.42) -| (E.north);
+\end{tikzpicture}
+\caption{三个阶段的依赖。实线箭头表示“引用其中的结点”；第二阶段还对自己归纳。附表是一列局面，专供后面的阶段引用。}
+\label{fig:stages}
+\end{figure}
+
+\begin{table}[!htbp]
+\centering
+\caption{三个阶段的 $18$ 份证书。“可引用”是可供后面的阶段引用的结点数：第一阶段是中柱只剩一格的结点，第二阶段是 $n_4=13$ 的结点。}
+\label{tab:stages}
+\footnotesize
+\begin{tabularx}{\linewidth}{@{}l Y r r@{}}
+\toprule
+阶段 & 内容 & 结点 & 可引用 \\
+\midrule
+一 & $n=H-1$，$w=1$，偶数 $H\ge14$ & $73{,}079$ & $7{,}109$ \\
+ & $n=H-1$，$w=2$，偶数 $H\ge14$ & $78{,}964$ & $7{,}593$ \\
+ & $n=H-1$，$w=3$，偶数 $H\ge14$ & $33{,}794$ & $4{,}528$ \\
+ & 中柱已满，偶数 $H\ge14$ & $24{,}854$ & \\
+ & 附表：供 $n=11$，$w=1$，$4$ 个局面 & $175$ & $31$ \\
+ & 附表：供 $n=11$，$w=2$，$151$ 个局面 & $13{,}101$ & $1{,}222$ \\
+ & 附表：供 $n\ge13$，$w=1$，$172$ 个局面 & $20{,}676$ & $2{,}832$ \\
+ & 附表：供 $n\ge13$，$w=2$，$70$ 个局面 & $5{,}786$ & $1{,}055$ \\
+ & 附表：供 $n\ge13$，$w=3$，$217$ 个局面 & $20{,}424$ & $2{,}873$ \\
+\midrule
+二 & 奇数 $13\le n\le H-3$，$w=1$，偶数 $H\ge16$ & $55{,}292$ & $3{,}852$ \\
+ & 奇数 $13\le n\le H-3$，$w=2$，偶数 $H\ge16$ & $94{,}108$ & $5{,}404$ \\
+ & 奇数 $13\le n\le H-3$，$w=3$，偶数 $H\ge16$ & $30{,}997$ & $2{,}881$ \\
+ & 附表：供 $n=11$，$w=1$，$40$ 个局面 & $3{,}740$ & $323$ \\
+ & 附表：供 $n=11$，$w=2$，$97$ 个局面 & $17{,}561$ & $1{,}079$ \\
+ & 附表：供 $n=11$，$w=3$，$56$ 个局面 & $3{,}199$ & $501$ \\
+\midrule
+三 & $n=11$，$w=1$，偶数 $H\ge14$ & $53{,}734$ & \\
+ & $n=11$，$w=2$，偶数 $H\ge14$ & $91{,}933$ & \\
+ & $n=11$，$w=3$，偶数 $H\ge14$ & $31{,}675$ & \\
+\midrule
+合计 & & $653{,}092$ & $41{,}283$ \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{corollary}
+\label{cor:ge14}
+设 $H\ge14$ 为偶数。对每个奇数 $n$，$11\le n<H$，与每个 $w\in\{1,2,3\}$，$\play(T_n,w,\W)$ 是黑方必胜；$T_H$ 也是黑方必胜。
+\leanref{C4W7.Stage123Certs.won_side_ge11, won_full_ge14}
+\end{corollary}
+
+\begin{proof}
+$n=11$ 用\cref{thm:eleven}，$13\le n\le H-3$ 用\cref{thm:mid}，$n=H-1$ 与中柱已满用\cref{thm:oneleft}。
+\end{proof}
+
+\section{主定理的组装}
+\label{sec:assembly}
+
+\begin{proof}[\cref{thm:main} 的证明]
+设 $H=2m\ge6$。由\cref{prop:tower}，只需证明对每个奇数 $n<H$ 与 $w\in\{1,2,3\}$，$\play(T_n,w,\W)$ 是黑方必胜，并且 $T_H$ 是黑方必胜。逐个高度看（\cref{tab:cover}）：
+\begin{itemize}
+  \item $H=6$：$n=1,3,5$ 与中柱已满都由\cref{prop:fixed} 给出。
+  \item $H=8$：$n=1,3$ 由\cref{prop:low}，$n=5,7$ 与中柱已满由\cref{prop:fixed}。
+  \item $H=10$：$n=1,3,5$ 由\cref{prop:low}，$n=7,9$ 与中柱已满由\cref{prop:fixed}。
+  \item $H=12$：$n\le9$ 由\cref{prop:low}，$n=11$ 与中柱已满由\cref{prop:fixed}。
+  \item $H\ge14$：$n\le9$ 由\cref{prop:low}，$n\ge11$ 与中柱已满由\cref{cor:ge14}。\qedhere
+\end{itemize}
+\end{proof}
+
+在 Lean 中，$H=6$ 与 $H=8$ 先单独证明，就是\cref{cor:small} 的两条定理；\code{C4W7.Main.even_ge10} 处理 $H\ge10$；\code{connect4_seven_even_win} 把它们并在一起。这个文件引用 $20$ 份逐格记录的证书、\code{BaseHeights} 与 \code{Stage123Certs}，自己不含任何证书的数据。
+
+把策略连起来看，黑方在一盘棋里要做的事情很有限。他先跟着中柱；白方离开以后，查对应的证书，每一着只需知道各列在块以下和块以上的棋子、每列的状态，以及白方刚才的动作；到了叶子，就按余手表等待。白方回到中柱时黑方压上，换到下移以后的结点继续。不论棋盘多高，用到的都是同样的 $61$ 张表。
+
+\section{形式化}
+\label{sec:formal}
+
+\subsection{组织}
+\label{sec:dev}
+
+Lean 开发使用工具链 \code{leanprover/lean4:v4.34.0-rc2}，不依赖任何外部包。\cref{tab:layers} 按层次列出手写与组装的模块。手写部分共 $59$ 个模块，约 $26{,}900$ 行，另有 \code{Stage123Certs} 与 \code{Main} 两个组装文件。
+
+\begin{table}[!htbp]
+\centering
+\caption{手写与组装模块的层次。名称省略前缀 \code{C4W7}。}
+\label{tab:layers}
+\footnotesize
+\begin{tabularx}{\linewidth}{@{}L{2.35cm} L{4.0cm} r Y@{}}
+\toprule
+\textbf{层} & \textbf{模块} & \textbf{行} & \textbf{内容} \\
+\midrule
+规则与归约 & \code{Game} & $673$ & \cref{sec:rules,sec:tower}：棋盘、四连、必胜、镜像、归约到中柱 \\
+支撑下移 & \code{ShiftRule} & $174$ & \cref{sec:shift} \\
+存储 & \code{PackTree} & $785$ & 证书在内核里的存法，位运算查线 \\
+检查器 & \code{Check5Core}, \code{Check78Core}, \code{Check1213Core} & $3{,}052$ & 可以在内核里计算的函数 \\
+逐格记录 & \code{Check5Sound}, \code{Check5Bridge} & $6{,}660$ & \cref{thm:sound} 与它同中柱局面的衔接 \\
+带块 & \code{Block/}（$47$ 个）, \code{Check78Sound}, \code{Check1213Sound} & $15{,}225$ & \cref{thm:blocksound,thm:pairsound,thm:elevensound} \\
+组装 & \code{BaseHeights}, \code{Stage123Top}, \code{Stage123Certs}, \code{Main} & $600$ & \cref{prop:low,prop:fixed}，\cref{cor:ge14}，\cref{thm:main} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{证书怎样进入内核}
+\label{sec:kernel}
+
+证书原本是二进制文件。一个导出程序把它写成 Lean 模块，结点的数据是若干很大的自然数常量，放在二叉树的叶子里，每片叶子装 $16$ 个结点（附录~\ref{app:encoding}）。检查器 \code{check5All}、\code{check78All}、\code{check12All}、\code{check13All} 是普通的 Lean 函数，它们读这些常量，逐个结点做\cref{sec:above,sec:block,sec:pair} 所说的检查，返回真或假。
+
+一份大证书的检查分成许多小段，每段对应二叉树的一棵子树，由一条形如 \code{checkSubtree ... = true} 的引理给出，证明是 \code{decide +kernel}：内核直接计算左边，得到 \code{true}。各段分在不同的文件里，可以并行编译；最后一个文件把它们合成 \code{cert_ok}，即整份证书通过检查。检查器的正确性定理与 \code{cert_ok} 合起来，就给出真棋盘上的必胜。
+
+检查器为内核的计算方式而写。棋盘是位图，每列占 $19$ 位，一条线上的四个格子相隔 $1$、$18$、$19$ 或 $20$ 位，所以“有没有一条线”只需几次移位与按位与。黑方的威胁格由证书直接指出，检查器只验证它，不去搜索。这样，内核检查一个结点只要很少的步骤。
+
+搜索证书的程序与导出程序都不需要信任。错误的应着、漏掉的着法、格式错误的数据，或者导出时的差错，都会使检查器返回 \code{false}，那条引理就证不出来。根结点还要与定理需要的局面逐格比较。
+
+\subsection{公开定理}
+\label{sec:public}
+
+\begin{table}[!htbp]
+\centering
+\caption{公开定理。$\mathrm{T}_n$ 在 Lean 中是 \code{towerPos n}，列号从 $0$ 开始。}
+\label{tab:public}
+\footnotesize
+\begin{tabularx}{\linewidth}{@{}L{5.3cm} Y@{}}
+\toprule
+\textbf{声明} & \textbf{陈述} \\
+\midrule
+\code{Main.connect4_seven_even_win} & \lst{forall m, 3 <= m -> WinFor (2*m) .black (7*(2*m)) emptyBoard} \\
+\code{BaseHeights.connect4_7x6_black_win} & \lst{WinFor 6 .black (7*6) emptyBoard} \\
+\code{BaseHeights.connect4_7x8_black_win} & \lst{WinFor 8 .black (7*8) emptyBoard} \\
+\midrule
+\code{seven_even_win_of_all_odd_towers} & \cref{prop:tower} \\
+\code{Stage123Certs.won_side_ge11} & 偶数 \lst{H >= 14}，奇数 \lst{11 <= n < H}，\lst{w <= 2}：\lst{Won H (play (towerPos n) w .white)} \\
+\code{Stage123Certs.won_full_ge14} & 偶数 \lst{H >= 14}：\lst{Won H (towerPos H)} \\
+\midrule
+\code{Check5Sound.check5All_sound} & \cref{thm:sound} \\
+\code{Check78Sound.check78All_sound} & \cref{thm:blocksound} \\
+\code{Check1213Sound.check12All_sound} & \cref{thm:pairsound} \\
+\code{Check1213Sound.check13All_sound} & \cref{thm:elevensound} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{需要信任什么}
+\label{sec:tcb}
+
+主定理的可靠程度取决于它所提到的定义，其余一切，包括每份证书，都由内核检查。
+\begin{itemize}
+  \item 上述工具链的 Lean~4 内核，以及公理 \code{propext}、\code{Classical.choice} 与 \code{Quot.sound}。没有证明使用 \code{sorry} 或 \code{native_decide}，也没有声明任何公理。
+  \item \code{Game.lean} 里的下列定义，共 $45$ 行，只依赖 Lean 核心库。它们就是\cref{sec:rules} 的内容。
+\end{itemize}
+\begin{center}
+\footnotesize
+\begin{tabularx}{0.93\linewidth}{@{}l Y@{}}
+\toprule
+\textbf{行} & \textbf{定义} \\
+\midrule
+21--24，26--28 & \code{Player}、\code{Player.opponent} \\
+55，57 & \code{Board}、\code{emptyBoard} \\
+60--63，109--114 & \code{stone}、\code{cellAtInt} \\
+140--141，144--148 & \code{HasFourDir}、\code{HasFour} \\
+151，152，154--155 & \code{Legal}、\code{BoardFull}、\code{play} \\
+163--165，167--168 & \code{totalStones}、\code{toMove} \\
+193--202 & \code{WinFor} \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+从主定理、两条固定高度的定理与\cref{cor:ge14} 的两条定理出发，内核依赖图到达 $100{,}078$ 个常量，分布在 $1{,}482$ 个项目模块里，其中没有 \code{unsafe} 或 \code{partial} 常量，原始公理恰为上述三条。没有到达的 $4$ 个模块属于\cref{tab:stages} 中 $175$ 个结点的那份附表，第二、三阶段的证书都没有引用它。
+
+\subsection{构建记录}
+\label{sec:receipts}
+
+\begin{table}[!htbp]
+\centering
+\caption{参考构建的模块数与编译产物（\code{.olean}）的大小。}
+\label{tab:build}
+\small
+\begin{tabular}{@{}l r r r@{}}
+\toprule
+\textbf{部分} & \textbf{证书} & \textbf{模块} & \textbf{字节} \\
+\midrule
+手写模块与组装 & & $61$ & $176{,}487{,}744$ \\
+$n=1,3$ & $12$ & $131$ & $15{,}305{,}624$ \\
+其余逐格记录的证书 & $31$ & $598$ & $723{,}080{,}904$ \\
+第一阶段 & $9$ & $298$ & $22{,}333{,}496$ \\
+第二阶段 & $6$ & $232$ & $15{,}433{,}200$ \\
+第三阶段 & $3$ & $166$ & $11{,}559{,}368$ \\
+\midrule
+合计 & $61$ & $1{,}486$ & $964{,}200{,}336$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{编译与回放。}全部 $1{,}486$ 个模块都从源码编译，并且逐个通过 \code{leanchecker -v}：这个工具从 \code{.olean} 文件读出一个模块的声明，交给内核重新检查，因此排除了编译产物与源码不符的可能。$61$ 份证书里的 $49$ 份还在第二台机器上从零编译过一遍。证书编好以后，编译 \code{Main} 用 $55$ 秒。
+
+\paragraph{持续集成。}仓库的每次提交都冷编译规则、检查器与正确性定理等 $58$ 个手写模块并逐个回放，运行 C++ 检查器核对全部 $61$ 份证书，把发布包里各证书模块的 \code{.olean} 分成 $20$ 路回放，最后冷编译 \code{BaseHeights}、\code{Stage123Certs} 与 \code{Main}，并核对依赖图与公理。
+
+\paragraph{独立核验。}五个用 C++ 写成的检查器与 Lean 部分不共用代码，也不与搜索程序共用代码；它们核对全部证书，再核对 $6$ 到 $200$ 的每个偶数高度需要的每个局面都有证书负责。另一个程序拿这些策略在真棋盘上下棋。结果见附录~\ref{app:recheck}。
+
+\subsection{来源}
+
+数学内容、搜索程序与 Lean 证明由署名的几个 AI 系统完成，它们在各自独立的会话中工作，由一位人类协调者统筹：协调者在会话之间传递材料，安排本地与云端硬件上的长时间计算，并决定项目方向。固定高度的求解结果只用来发现与证伪，不当作全高度的证明。
+
+\section{推论与开放问题}
+\label{sec:open}
+
+\subsection{几点推论}
+
+\paragraph{首着。}主定理的证明同时说明，在每个偶数高度 $H\ge6$ 上，首着中柱是取胜的一着；此后只要白方留在中柱，黑方继续下中柱也是取胜的一着，这一条直到中柱下满都成立。
+
+\paragraph{与六列对照。}六列上，偶数高度 $H\ge4$ 是后手胜，奇数高度 $H\ge7$ 是先手胜 \cite{c4w6}。七列上，偶数高度 $H\ge6$ 是先手胜。棋盘的格数在两种情形都是偶数，所以“下满时谁走最后一着”不能解释差别。七列的不同在于中柱：每条非竖直线都经过它，先手守住它就占住了中柱的所有奇数行。
+
+\paragraph{先手需要时间。}先手的胜利离不开天花板。
+
+\begin{corollary}
+\label{cor:time}
+设 $H\ge6$ 为偶数。先手在 $7\times H$ 上的每个必胜策略，都有一盘按它进行的对局长于 $H$ 着。
+\end{corollary}
+
+\begin{proof}
+设某个策略总在 $H$ 着以内取胜。在前 $H$ 着里，没有一列会高过第 $H$ 行，所以棋盘的顶不起作用，同一策略在没有顶的七列条带上也取胜。但七列的无顶条带是和棋 \cite{yamaguchi2014}，矛盾。
+\end{proof}
+
+\cref{cor:time} 只在纸面上证明，它用到文献中的结果。它说明黑方的取胜时间随 $H$ 无限增长：高棋盘上不存在“在下面几行赢下来”的策略。这与我们的证书一致，绝大多数终点局面靠的是等待。
+
+\subsection{开放问题}
+
+\begin{enumerate}
+  \item \emph{奇数高度。}已知 $7\times5$、$7\times7$ 与 $7\times9$ 是和棋 \cite{tromp2026,steininger2026}，据我们所知，更高的奇数高度没有公开的结果。\cref{sec:above} 的大部分内容按余量的奇偶陈述，不要求 $H$ 是偶数；支撑下移、有限检查与块折叠都可以原样使用。用到 $H$ 是偶数的只有余手的计数（\cref{lem:count}）：奇数高度上开或封的奇列有偶数条，同样的等待差一手，需要另外的分析。
+  \item \emph{更短的证明。}$61$ 份证书有 $1333$ 万个局面，其中 $95\%$ 属于逐格记录的证书。带块的 $18$ 份只有 $65$ 万个，却管住了 $n\ge11$ 的所有高度。能不能让中柱较矮的局面也用上块，或者用更强的叶子判定，把前一部分降到同样的量级？
+  \item \emph{人能读完的策略。}\cref{tab:replies} 的最后一行对所有 $n\ge11$ 与所有高度相同。白方下第~$2$~列时黑方几乎总是压在上面。能否把中柱较高时的策略写成几条规则，不查表就能走完？
+  \item \emph{更宽的棋盘。}八列以上不再有一列与所有非竖直线相交，守住中柱的办法失效。支撑下移、可重复的块与等待都不依赖宽度，它们加上什么样的开局，可以处理八列的偶数高度？
+  \item \emph{策略解释的形式化。}\cref{lem:strategy} 与\cref{cor:time} 只在纸面上证明。前者把“$k$ 着之内必胜”与通常意义的策略联系起来，把它形式化，主定理就能直接陈述为关于策略的命题。
+\end{enumerate}
+
+\section*{代码与数据}
+\addcontentsline{toc}{section}{代码与数据}
+
+全部 Lean 源码、$61$ 份证书、独立的检查器、导出与复现脚本，公开于
+\begin{center}
+\url{https://github.com/wugang6812/seven-column-connect-four}
+\end{center}
+本文对应发布版 \code{v1.0.0} \cite{c4w7archive}。只核对证书需要 Python~3 与 C++ 编译器，运行 \code{scripts/verify_certs.py}，约一分钟；在 Lean 内核里检查整条定理，运行 \code{scripts/reproduce.py}。
+
+\begin{thebibliography}{99}
+\small\raggedright
+\setlength{\itemsep}{1.5pt}
+
+\bibitem{allis1988}
+{\latinrm
+L.~V. Allis.
+\newblock \emph{A Knowledge-Based Approach of Connect-Four. The Game is Solved: White Wins}.
+\newblock Master's thesis, Vrije Universiteit Amsterdam, Report IR-163, October 1988.
+\newblock \url{https://tromp.github.io/c4/connect4_thesis.pdf}.}
+
+\bibitem{allen1989}
+{\latinrm J.~D. Allen.
+\newblock A note on the computer solution of Connect-Four.
+\newblock In D.~N.~L. Levy and D.~F. Beal (eds.), \emph{Heuristic Programming in Artificial Intelligence: The First Computer Olympiad}, pages 134--135. Ellis Horwood, 1989.}
+
+\bibitem{tromp2008}
+{\latinrm J.~Tromp.
+\newblock Solving Connect-4 on medium board sizes.
+\newblock \emph{ICGA Journal}, 31(2):110--112, 2008.
+\newblock \href{https://doi.org/10.3233/ICG-2008-31205}{doi:10.3233/ICG-2008-31205}.}
+
+\bibitem{tromp2026}
+{\latinrm J.~Tromp.
+\newblock \emph{John's Connect Four Playground}.}
+\newblock \url{https://tromp.github.io/c4/c4.html}，访问于 2026 年 12 月。
+
+\bibitem{steininger2026}
+{\latinrm C.~Steininger.
+\newblock \emph{A fast Connect 4 solver}.}
+\newblock GitHub 仓库及结果表，\url{https://github.com/ChristopheSteininger/c4}，访问于 2026 年 12 月。
+
+\bibitem{yamaguchi2012}
+{\latinrm
+Y.~Yamaguchi, K.~Yamaguchi, T.~Tanaka, and T.~Kaneko.
+\newblock Infinite Connect-Four is solved: Draw.
+\newblock In \emph{Advances in Computer Games (ACG 2011)}, LNCS 7168, pages 208--219. Springer, 2012.
+\newblock \href{https://doi.org/10.1007/978-3-642-31866-5_18}{doi:10.1007/978-3-642-31866-5\_18}.}
+
+\bibitem{yamaguchi2014}
+{\latinrm
+Y.~Yamaguchi, T.~Tanaka, and K.~Yamaguchi.
+\newblock Cylinder-Infinite-Connect-Four Except for Widths 2, 6, and 11 Is Solved: Draw.
+\newblock In A.~Plaat, H.~J. van den Herik and W.~A. Kosters (eds.), \emph{Computers and Games}, LNCS 8427, pages 163--174. Springer, 2014.
+\newblock \href{https://doi.org/10.1007/978-3-319-09165-5_14}{doi:10.1007/978-3-319-09165-5\_14}.}
+
+\bibitem{lean4}
+{\latinrm
+L.~de~Moura and S.~Ullrich.
+\newblock The Lean 4 theorem prover and programming language.
+\newblock In \emph{Automated Deduction -- CADE 28}, LNCS 12699, pages 625--635. Springer, 2021.
+\newblock \href{https://doi.org/10.1007/978-3-030-79876-5_37}{doi:10.1007/978-3-030-79876-5\_37}.}
+
+\bibitem{narrow14}
+{\latinrm GPT and Claude.}
+\newblock 一至四列重力四子棋的和棋策略：覆盖策略、最优主动换列次数与 Lean 验证。研究手稿，2026。\url{https://github.com/wugang6812/narrow-connect-four/blob/v0.3.0/papers/paper-zh.pdf}。
+
+\bibitem{fourcol}
+{\latinrm GPT and Claude.}
+\newblock 四列重力四子棋的统一回应算法与交替段压缩。研究手稿，2026。\url{https://github.com/wugang6812/narrow-connect-four/blob/v0.3.0/papers/algorithm-zh.pdf}。
+
+\bibitem{c4w5}
+{\latinrm GPT, Claude, and Gemini.}
+\newblock 五列四子棋在任意有限高度上都是和棋：奇偶认领、分区、净切拉伸、紧凑证书与 Lean~4 内核证明。研究手稿，2026。\url{https://github.com/wugang6812/five-column-connect-four}。
+
+\bibitem{c4w6}
+{\latinrm GPT, Claude, and Gemini.}
+\newblock 六列四子棋的完整分类：配对、投影与中央塔，对所有高度的 Lean~4 证明。研究手稿，2026。\url{https://github.com/wugang6812/six-column-connect-four}。
+
+\bibitem{c4w7archive}
+{\latinrm GPT, Claude, and Gemini.}
+\newblock 七列四子棋所有偶数高度先手必胜的 Lean~4 源码、证书与检查器，$61$ 份证书，共 $1{,}486$ 个模块。\url{https://github.com/wugang6812/seven-column-connect-four}，发布版 \texttt{v1.0.0}，2026 年 12 月 25 日。
+
+\end{thebibliography}
+\clearpage
+\appendix
+
+\section{证书的编码}
+\label{app:encoding}
+
+\subsection{结点}
+
+逐格记录的证书里，一个结点是一个 $175$ 位的自然数，$s=B+2^{133}\cdot F$。低 $133$ 位 $B$ 是黑子的位图：每列占 $19$ 位，格子 $(c,y)$ 对应第 $19(c-1)+(y-1)$ 位。每列的第 $19$ 位恒为 $0$，把相邻的列隔开。高 $42$ 位 $F$ 是七个 $6$ 位的字段，每列一个：低四位是已知高度 $n_c$，高两位是状态（$0$ 开，$1$ 用尽，$2$ 翻转，$3$ 封）。白子不必另存：已知部分里不是黑子的就是白子。
+
+带块的证书里，结点有 $196$ 位，每列的字段是 $9$ 位：$5$ 位已知高度，$2$ 位状态，$2$ 位记录混合列的种类（\cref{app:entry}）。
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}
+\draw[fill=black!9] (0,3.0) rectangle (1.02,3.62);\node[font=\scriptsize] at (0.51,3.31) {第 1 列};\node[font=\tiny,text=black!60,anchor=north] at (0,2.98) {0};\draw[fill=black!4] (1.02,3.0) rectangle (2.04,3.62);\node[font=\scriptsize] at (1.53,3.31) {第 2 列};\node[font=\tiny,text=black!60,anchor=north] at (1.02,2.98) {19};\draw[fill=black!9] (2.04,3.0) rectangle (3.06,3.62);\node[font=\scriptsize] at (2.55,3.31) {第 3 列};\node[font=\tiny,text=black!60,anchor=north] at (2.04,2.98) {38};\draw[fill=black!4] (3.06,3.0) rectangle (4.08,3.62);\node[font=\scriptsize] at (3.5700000000000003,3.31) {第 4 列};\node[font=\tiny,text=black!60,anchor=north] at (3.06,2.98) {57};\draw[fill=black!9] (4.08,3.0) rectangle (5.1,3.62);\node[font=\scriptsize] at (4.59,3.31) {第 5 列};\node[font=\tiny,text=black!60,anchor=north] at (4.08,2.98) {76};\draw[fill=black!4] (5.1,3.0) rectangle (6.119999999999999,3.62);\node[font=\scriptsize] at (5.609999999999999,3.31) {第 6 列};\node[font=\tiny,text=black!60,anchor=north] at (5.1,2.98) {95};\draw[fill=black!9] (6.119999999999999,3.0) rectangle (7.139999999999999,3.62);\node[font=\scriptsize] at (6.629999999999999,3.31) {第 7 列};\node[font=\tiny,text=black!60,anchor=north] at (6.119999999999999,2.98) {114};\draw[fill=accent!12] (7.139999999999999,3.0) rectangle (7.939999999999999,3.62);\node[font=\scriptsize] at (7.539999999999999,3.31) {};\node[font=\tiny,text=black!60,anchor=north] at (7.139999999999999,2.98) {133};\draw[fill=accent!5] (7.939999999999999,3.0) rectangle (8.739999999999998,3.62);\node[font=\scriptsize] at (8.339999999999998,3.31) {};\draw[fill=accent!12] (8.739999999999998,3.0) rectangle (9.54,3.62);\node[font=\scriptsize] at (9.139999999999999,3.31) {};\draw[fill=accent!5] (9.54,3.0) rectangle (10.34,3.62);\node[font=\scriptsize] at (9.94,3.31) {};\draw[fill=accent!12] (10.34,3.0) rectangle (11.14,3.62);\node[font=\scriptsize] at (10.74,3.31) {};\draw[fill=accent!5] (11.14,3.0) rectangle (11.940000000000001,3.62);\node[font=\scriptsize] at (11.540000000000001,3.31) {};\draw[fill=accent!12] (11.940000000000001,3.0) rectangle (12.740000000000002,3.62);\node[font=\scriptsize] at (12.340000000000002,3.31) {};\node[font=\tiny,text=black!60,anchor=north] at (12.740000000000002,2.98) {175};\node[font=\scriptsize,anchor=south] at (3.57,3.66) {黑子位图 $B$，每列 $19$ 位};\node[font=\scriptsize,anchor=south] at (9.94,3.66) {七个字段，每个 $6$ 位：$n_c$（$4$）、状态（$2$）};
+\draw[fill=black!9] (0,1.35) rectangle (1.02,1.9700000000000002);\node[font=\scriptsize] at (0.51,1.6600000000000001) {第 1 列};\node[font=\tiny,text=black!60,anchor=north] at (0,1.33) {0};\draw[fill=black!4] (1.02,1.35) rectangle (2.04,1.9700000000000002);\node[font=\scriptsize] at (1.53,1.6600000000000001) {第 2 列};\node[font=\tiny,text=black!60,anchor=north] at (1.02,1.33) {19};\draw[fill=black!9] (2.04,1.35) rectangle (3.06,1.9700000000000002);\node[font=\scriptsize] at (2.55,1.6600000000000001) {第 3 列};\node[font=\tiny,text=black!60,anchor=north] at (2.04,1.33) {38};\draw[fill=black!4] (3.06,1.35) rectangle (4.08,1.9700000000000002);\node[font=\scriptsize] at (3.5700000000000003,1.6600000000000001) {第 4 列};\node[font=\tiny,text=black!60,anchor=north] at (3.06,1.33) {57};\draw[fill=black!9] (4.08,1.35) rectangle (5.1,1.9700000000000002);\node[font=\scriptsize] at (4.59,1.6600000000000001) {第 5 列};\node[font=\tiny,text=black!60,anchor=north] at (4.08,1.33) {76};\draw[fill=black!4] (5.1,1.35) rectangle (6.119999999999999,1.9700000000000002);\node[font=\scriptsize] at (5.609999999999999,1.6600000000000001) {第 6 列};\node[font=\tiny,text=black!60,anchor=north] at (5.1,1.33) {95};\draw[fill=black!9] (6.119999999999999,1.35) rectangle (7.139999999999999,1.9700000000000002);\node[font=\scriptsize] at (6.629999999999999,1.6600000000000001) {第 7 列};\node[font=\tiny,text=black!60,anchor=north] at (6.119999999999999,1.33) {114};\draw[fill=accent!12] (7.139999999999999,1.35) rectangle (8.139999999999999,1.9700000000000002);\node[font=\scriptsize] at (7.639999999999999,1.6600000000000001) {};\node[font=\tiny,text=black!60,anchor=north] at (7.139999999999999,1.33) {133};\draw[fill=accent!5] (8.139999999999999,1.35) rectangle (9.139999999999999,1.9700000000000002);\node[font=\scriptsize] at (8.639999999999999,1.6600000000000001) {};\draw[fill=accent!12] (9.139999999999999,1.35) rectangle (10.139999999999999,1.9700000000000002);\node[font=\scriptsize] at (9.639999999999999,1.6600000000000001) {};\draw[fill=accent!5] (10.139999999999999,1.35) rectangle (11.139999999999999,1.9700000000000002);\node[font=\scriptsize] at (10.639999999999999,1.6600000000000001) {};\draw[fill=accent!12] (11.139999999999999,1.35) rectangle (12.139999999999999,1.9700000000000002);\node[font=\scriptsize] at (11.639999999999999,1.6600000000000001) {};\draw[fill=accent!5] (12.139999999999999,1.35) rectangle (13.139999999999999,1.9700000000000002);\node[font=\scriptsize] at (12.639999999999999,1.6600000000000001) {};\draw[fill=accent!12] (13.139999999999999,1.35) rectangle (14.139999999999999,1.9700000000000002);\node[font=\scriptsize] at (13.639999999999999,1.6600000000000001) {};\node[font=\tiny,text=black!60,anchor=north] at (14.139999999999999,1.33) {196};\node[font=\scriptsize,anchor=south] at (3.57,2.0100000000000002) {黑子位图 $B$，每列 $19$ 位};\node[font=\scriptsize,anchor=south] at (10.639999999999999,2.0100000000000002) {七个字段，每个 $9$ 位：$n_c$（$5$）、状态（$2$）、混合（$2$）};
+\draw[fill=gold!25] (0,-0.4) rectangle (1.0,0.21999999999999997);\node[font=\scriptsize] at (0.5,-0.09000000000000002) {类型};\node[font=\tiny,text=black!60,anchor=north] at (0,-0.42000000000000004) {};\draw[fill=gold!12] (1.0,-0.4) rectangle (2.0,0.21999999999999997);\node[font=\scriptsize] at (1.5,-0.09000000000000002) {对称};\node[font=\tiny,text=black!60,anchor=north] at (1.0,-0.42000000000000004) {};\draw[fill=gold!25] (2.0,-0.4) rectangle (3.0,0.21999999999999997);\node[font=\scriptsize] at (2.5,-0.09000000000000002) {冻结};\node[font=\tiny,text=black!60,anchor=north] at (2.0,-0.42000000000000004) {};\draw[fill=warn!8] (3.0,-0.4) rectangle (5.6,0.21999999999999997);\node[font=\scriptsize] at (4.3,-0.09000000000000002) {威胁格的行号};\node[font=\tiny,text=black!60,anchor=north] at (3.0,-0.42000000000000004) {};\draw[fill=accent!14] (5.6,-0.4) rectangle (6.75,0.21999999999999997);\node[font=\scriptsize] at (6.175,-0.09000000000000002) {应着};\node[font=\tiny,text=black!60,anchor=north] at (5.6,-0.42000000000000004) {};\draw[fill=accent!6] (6.75,-0.4) rectangle (8.25,0.21999999999999997);\node[font=\scriptsize] at (7.5,-0.09000000000000002) {要封的列};\node[font=\tiny,text=black!60,anchor=north] at (6.75,-0.42000000000000004) {};\draw[fill=accent!14] (8.25,-0.4) rectangle (9.25,0.21999999999999997);\node[font=\scriptsize] at (8.75,-0.09000000000000002) {镜像};\node[font=\tiny,text=black!60,anchor=north] at (8.25,-0.42000000000000004) {};\draw[fill=accent!6] (9.25,-0.4) rectangle (11.25,0.21999999999999997);\node[font=\scriptsize] at (10.25,-0.09000000000000002) {后续结点};\node[font=\tiny,text=black!60,anchor=north] at (9.25,-0.42000000000000004) {};\draw[fill=white] (11.25,-0.4) rectangle (13.35,0.21999999999999997);\node[font=\scriptsize] at (12.3,-0.09000000000000002) {下一种走法 $\cdots$};\node[font=\tiny,text=black!60,anchor=north] at (11.25,-0.42000000000000004) {};\node[font=\tiny,text=black!60,anchor=north] at (0.5,-0.42) {$2$ 位};\node[font=\tiny,text=black!60,anchor=north] at (1.5,-0.42) {$1$ 位};\node[font=\tiny,text=black!60,anchor=north] at (2.5,-0.42) {$1$ 位};\node[font=\tiny,text=black!60,anchor=north] at (4.3,-0.42) {$7\times4$ 位};\node[font=\tiny,text=black!60,anchor=north] at (6.175,-0.42) {$4$ 位};\node[font=\tiny,text=black!60,anchor=north] at (7.5,-0.42) {$7$ 位};\node[font=\tiny,text=black!60,anchor=north] at (8.75,-0.42) {$1$ 位};\node[font=\tiny,text=black!60,anchor=north] at (10.25,-0.42) {$26$ 位};
+\end{tikzpicture}
+\caption{结点与证明流的位布局。上：逐格记录的结点，$175$ 位。中：带块的结点，$196$ 位。下：内部结点的证明流，对白方的每一种走法存一个应着。}
+\label{fig:bits}
+\end{figure}
+
+在这种布局下，竖直、上斜、水平、下斜的四格线分别是相隔 $1$、$20$、$19$、$18$ 位的四位。位图 $M$ 里有没有间隔为 $d$ 的四格线，等价于
+\[
+  a\wedge(a\gg 2d)\ne0,\qquad a=M\wedge(M\gg d),
+\]
+所以\cref{prop:finite} 的条件 (i) 可以这样检查：含于 $P$ 的线的起点集合，去掉四格全有支撑的线的起点集合，结果应是空的 \leanref{C4W7.PackTree.canBitPar19}。
+
+\subsection{证明流}
+
+每个结点另有一段证明数据，叫\emph{证明流}，依次包含：
+\begin{itemize}[nosep]
+  \item 两位的类型：双威胁、等待或内部结点；一位表示结点左右对称；一位表示有没有冻结的列。
+  \item 有冻结的列时，每列给出黑方威胁格的行号。检查器把这一格加进 $B$，验证黑方因此有四连。
+  \item 双威胁：两条列的列号。等待：一位表示用\cref{thm:wait} 还是\cref{thm:wait2}，加上锚的列号与威胁格的行号。余手表不存，由检查器递归地查找，它至多三层。
+  \item 内部结点：对白方的每一种走法存一个应着。应着是立即取胜时，给出列号；否则给出应着的种类与列号、随后要封的列（$7$ 位）、是否镜像（$1$ 位）与后续结点的编号（$26$ 位）。左右对称的结点只存前四列的走法。
+\end{itemize}
+
+带块的证书多几种应着：余手入块依次给出三个后续结点，中柱成对给出 $S^{\downarrow}$ 在本证书与先前证书里的位置。混合列的威胁格还要指明用的是哪一种线（\cref{lem:mixed}）。
+
+后续结点的编号必须小于当前结点，检查器取出后续结点，与自己算出的模式逐位比较。结点按编号每 $16$ 个装进一个自然数，放在一棵二叉树的叶子里；证明流放在形状相同的另一棵树里。检查时两棵树同步遍历，只有取后续结点时才需要从根查起 \leanref{C4W7.Check5Core.checkSubtree, C4W7.Check5Core.check5Step}。
+
+\section{块的几个较长的证明}
+\label{app:proofs}
+
+本附录沿用\cref{sec:block} 的记号：$H=14+2k$，块长 $L=4+2k$。块里的格子用\emph{偏移} $j$ 表示，$(c,7+j)$ 的偏移是 $j$，$0\le j<L$。上对应把模型里偏移为 $j\ge1$ 的格子搬到偏移 $j+2k$。
+
+\subsection{块里的花纹}
+\label{app:pattern}
+
+黑方在块里除了压在上面，只会下余手。一条列在块里至多有两颗余手：第一颗把先后从白方换到黑方，落在偶数偏移 $e$；第二颗换回来，落在奇数偏移 $f>e$。没有第一颗时约定 $e=L$，没有第二颗时约定 $f=L+1$；以黑子进入块的列相当于 $e=0$。
+
+\begin{lemma}[块里的花纹]
+\label{lem:pattern}
+在已有棋子的偏移 $j$ 上，棋子为黑，当且仅当下面之一成立：$j<e$ 且 $j$ 为奇数；$e\le j<f$ 且 $j$ 为偶数；$j\ge f$ 且 $j$ 为奇数。因此：
+\begin{enumerate}[label=(\roman*),nosep]
+  \item 偏移 $j\ge1$ 的白子，正下方都是黑子；
+  \item 非混合列，即 $f=L+1$ 而 $e\in\{0,L\}$ 的列，颜色只与 $j$ 的奇偶有关。
+\end{enumerate}
+\lean{C4W7.Block.blkB}
+\end{lemma}
+
+\begin{proof}
+三段里各自是一人一颗的相间花纹，换段处黑方连下两颗。白子的正下方：在同一段里是黑子；在一段的开头不会是白子，因为每段的开头是黑方的余手。
+\end{proof}
+
+第 (i) 条就是\cref{lem:blockcov}。
+
+\subsection{余手入块}
+\label{app:entry}
+
+\begin{proof}[\cref{def:entry} 三种情形的核对与\cref{lem:mixed} 的证明]
+第~$c$~列停在块里，$n_c=6$，真棋盘上已有 $6+2j$ 颗棋子，$0\le j\le L/2$。余手落在偏移 $e=2j$。
+
+$e=0$ 时余手是块的第一行，此后白方占奇数偏移，与 $n_c=7$、停在块里的列相同，这是情形 (A)。$e=L$ 时白方已经爬过整个块，余手在块上面的第一行，全部棋子都已知，这是情形 (B)；模型里爬过四行，花纹是白、黑、白、黑。
+
+设 $2\le e\le L-2$，这是情形 (C)。由\cref{lem:pattern}，偏移 $1$ 的格子是黑子，这是第 (i) 条，它在第 $8$ 行，用下对应。余手以上直到块的顶，黑子在偶数偏移，所以走出块以后偏移 $L-2$ 是黑子；块的长度是偶数，白方占到偏移 $L-1$，黑方压上的一颗就是块上面的第一行。这是第 (iii) 条，用上对应：$(c,9)$ 的偏移是 $2$，上移 $2k$ 后是 $L-2$。
+
+第 (ii) 条：设模型上一条完全在块里的线经过 $(c,9)$，把它上移 $\sigma=e-2$ 行。$\sigma$ 是偶数，$0\le\sigma\le 2k$，所以线仍在块里。混合列上的一格变为偏移 $e$，正是余手，为黑。其余两格所在的列已越过块而且不是混合列，由\cref{lem:pattern} (ii)，颜色不变。因此只缺一格。
+
+最后看模型怎样使用这些事实。混合列在块里的四格都算进 $P$，所以真棋盘上这列的白子，无论用下对应还是上对应，都落在 $P$ 中；块以上白方占奇数偏移，与 $n_c=7$ 的取法一致。由第 (ii) 条得到的威胁格 $(c_1,t)$，真实位置在块里某处。第~$c_1$~列如果停在块里，白方爬到那一格的下面时黑方压上而胜，所以他走不出块；如果他先前已经爬过了那一格，那一格按奇偶归黑方，黑方在下余手的那一刻就已经连成四子。
+\end{proof}
+
+\paragraph{块里的第二颗余手。}设第~$c$~列停在块里，$n_c=7$，黑方在这列再下一颗余手，落在奇数偏移 $f$。讨论与上面平行。
+\begin{enumerate}[label=(\Alph*$'$)]
+  \item $f=1$（只在这列不是混合列时发生）：块的头两行都是黑子，$n_c=8$，仍停在块里，白方以后走到模型的第 $11$ 行就走出块。
+  \item $f=L+1$：余手在块上面的第二行，$n_c=12$，$(c,11)$、$(c,12)$ 都是黑子。
+  \item $f$ 在两者之间：这列成为混合列，记 $n_c=8$，块里四格都算进 $P$。若它原来不是混合列，可以使用 $(c,7)$ 与 $(c,9)$（下对应）；在完全在块里的线中，可以把两颗相邻的黑子当作在第 $9$、$10$ 行；走出块以后可以使用 $(c,10)$（上对应）。若它原来就是混合列，只使用 $(c,8)$（下对应）与走出块以后的 $(c,10)$。
+\end{enumerate}
+每一条都由\cref{lem:pattern} 直接看出。例如走出块以后，$j\ge f$ 的奇数偏移都是黑子，所以偏移 $L-1$ 是黑子，它是 $(c,10)$ 的上对应。情形 (A$'$) 的花纹“黑、黑”不会重复出现，所以块的第一行不用于上对应；在\cref{prop:toprow} 的 $P'$ 里，这样的列也要加上 $(c,7)$，因为真棋盘上偏移 $2k\ge2$ 的格子归白方。\leanref{C4W7.Block.ColM.freeB, C4W7.Block.BLc, C4W7.Block.BUc, C4W7.Block.BXc}
+
+\subsection{威胁格在块上面的第一行}
+\label{app:toprow}
+
+\begin{proof}[\cref{prop:toprow} 的证明]
+$k=0$ 时真棋盘就是模型，\cref{thm:wait2} 直接适用。设 $k\ge1$。黑方按\cref{thm:wait2} 的策略走，威胁格在真棋盘上是 $(m,11+2k)$。只需说明白方连不成四子。
+
+设白方有一条非竖直四连 $L$，它含有一颗例外子 $z$。与\cref{prop:fold} 的证明相比，新的情形只有 $z=(m,10+2k)$，它在块的最后一行。$L$ 的最低一行不低于第 $7+2k$ 行。
+
+若最低一行不低于第 $8+2k$ 行，把 $L$ 下移 $2k$ 行，得到模型上含于 $P$、经过 $(m,10)\in N$ 的线，\cref{thm:wait2} 的条件已经排除。
+
+若最低一行是第 $7+2k$ 行，则 $L$ 是一条斜线，$z$ 是它最高的一格，$L$ 的四格在第 $7+2k$ 至 $10+2k$ 行。把它下移 $2k$ 行，得到模型上最低一行为第 $7$ 行、经过 $(m,10)$ 的斜线 $L'$。$L'$ 在第 $8$ 至 $10$ 行的三格由\cref{lem:image} 在 $P$ 中。设第 $7$ 行的一格是 $(c,7)$，真棋盘上 $(c,7+2k)$ 是白子，偏移 $2k$ 是偶数。若这列以白子进入块、或是混合列，或在块里翻转过而 $n_c\le6$，则 $(c,7)\in P$。若这列以黑子进入块而没有翻转过，偶数偏移归黑方，矛盾。剩下的是以黑子进入块、后来翻转过的列，$(c,7)\in P'$。所以 $L'$ 含于 $P'$，与假设矛盾。
+
+余手表的每一步会翻转一条新的列，$P$ 与 $P'$ 随之扩大，所以每一步之后都要重新检查。
+\end{proof}
+
+\subsection{下移两行}
+\label{app:lower}
+
+\begin{proof}[\cref{lem:pair} 的证明]
+记 $k'=k+1$。新的块占第 $7$ 至 $10+2k'=12+2k$ 行，上段从第 $13+2k$ 行开始。逐列核对。
+
+\emph{中柱。}成对以后中柱有 $13+2k'$ 颗棋子，从下往上黑白相间，以 $k'$ 符合 $n_4=13$。
+
+\emph{$n_c\le6$ 的列，以及 $n_c=7$ 的列。}已知的棋子在第 $7$ 行或以下，没有变化。封、翻转的列在已知部分以上的花纹与块的长短无关。停在块里的列，棋子数的上限放宽了两行，原来的局面自然符合。
+
+\emph{$n_c\ge12$ 的列。}真棋盘上，这列第 $11+2k$、$12+2k$ 行的棋子就是模型第 $11$、$12$ 行的棋子，按要求它们接着块里的花纹，所以新的块里仍然相间。上段的棋子在原来的写法里是模型第 $y$ 行对应真棋盘第 $y+2k$ 行，$y\ge13$；在新的写法里同一颗棋子在模型第 $y-2$ 行，$y+2k=(y-2)+2k'$。所以已知高度减 $2$，上面的棋子下移两行。若 $(c,7)$ 为白而 $n_c=12$，这列在第 $6$ 行以上恰是若干对“白、黑”，没有走出新的块，可以记为 $n_c=6$、停在块里。若 $(c,7)$ 为黑而 $n_c=13$，第 $7$ 行以上恰是若干对“白、黑”，最后的黑子在新的块上面的第一行，可以记为 $n_c=7$、停在块里。混合列的核对相同，余手的位置不变。
+
+\emph{用尽的列。}它在真棋盘上到顶，已知部分以上白方占偶数行。去掉两行以后把已知高度重新补到 $14$，补上的棋子按同样的奇偶。
+
+\emph{高度的条件。}顶行不封的模型以 $k'$ 适用于 $H\ge16+2k'$，这是 (a)。若 $H=14+2k'$，\cref{sec:block} 的模型以 $k'$ 适用；这时已知高度减 $2$ 以后不超过 $13$，用尽的列恰好补满 $14$ 行。这是 (b)。
+\end{proof}
+
+\section{证书清单}
+\label{app:certs}
+
+\cref{tab:certs} 列出全部 $61$ 份证书：Lean 模块名（前缀 \code{C4W7.Certs}）、命题、结点数、文件大小与文件 SHA-256 的前 $12$ 位十六进制数字。模块名里的 \code{W0}、\code{W1}、\code{W2} 对应本文的 $w=1,2,3$，\code{C5} 表示 $n=5$，其余类推；开局证书的名称是着法串，列号从 $0$ 开始。完整的指纹与文件名见仓库的 \code{scripts/certs.tsv}。
+
+\begin{footnotesize}
+\setlength{\tabcolsep}{4pt}\renewcommand{\arraystretch}{1.02}
+\begin{longtable}{@{}l l r r l@{}}
+\caption{全部 $61$ 份证书。}\label{tab:certs}\\
+\toprule
+\textbf{模块} & \textbf{命题或内容} & \textbf{结点} & \textbf{字节} & \textbf{SHA-256} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{模块} & \textbf{命题或内容} & \textbf{结点} & \textbf{字节} & \textbf{SHA-256} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\code{Open_H06_30} & $n=1$，$w=1$，$H=6$ & $9{,}978$ & $32{,}781$ & \code{7fdf4a322d87} \\
+\code{Open_H06_31} & $n=1$，$w=2$，$H=6$ & $13{,}037$ & $42{,}462$ & \code{838585e33d87} \\
+\code{Open_H06_32} & $n=1$，$w=3$，$H=6$ & $49{,}092$ & $164{,}381$ & \code{3473a532061b} \\
+\code{Open_H06_3330} & $n=3$，$w=1$，$H=6$ & $1{,}227$ & $3{,}860$ & \code{df781446590e} \\
+\code{Open_H06_3331} & $n=3$，$w=2$，$H=6$ & $853$ & $2{,}718$ & \code{56e9791a2445} \\
+\code{Open_H06_3332} & $n=3$，$w=3$，$H=6$ & $1{,}196$ & $3{,}795$ & \code{5250a10ad153} \\
+\code{Open_Univ08_30} & $n=1$，$w=1$，偶数 $H\ge8$ & $13{,}135$ & $43{,}696$ & \code{41fd5a0aa62b} \\
+\code{Open_Univ08_31} & $n=1$，$w=2$，偶数 $H\ge8$ & $74{,}430$ & $251{,}137$ & \code{500fd5cb1770} \\
+\code{Open_Univ08_32} & $n=1$，$w=3$，偶数 $H\ge8$ & $46{,}018$ & $151{,}385$ & \code{058ea6325b76} \\
+\code{Open_Univ08_3330} & $n=3$，$w=1$，偶数 $H\ge8$ & $3{,}156$ & $10{,}217$ & \code{e1d33996a66b} \\
+\code{Open_Univ08_3331} & $n=3$，$w=2$，偶数 $H\ge8$ & $3{,}312$ & $10{,}637$ & \code{f5d346881127} \\
+\code{Open_Univ08_3332} & $n=3$，$w=3$，偶数 $H\ge8$ & $2{,}301$ & $7{,}524$ & \code{fd4a3a4f3087} \\
+\midrule
+\code{H06_C5_W0} & $n=5$，$w=1$，$H=6$ & $11{,}077$ & $37{,}702$ & \code{18c1cd31caa6} \\
+\code{H06_C5_W1} & $n=5$，$w=2$，$H=6$ & $23{,}585$ & $80{,}870$ & \code{1413f3a37897} \\
+\code{H06_C5_W2} & $n=5$，$w=3$，$H=6$ & $8{,}639$ & $30{,}124$ & \code{13c212fed3d1} \\
+\code{H06_Full} & 中柱已满，$H=6$ & $2{,}821$ & $9{,}184$ & \code{566f203765e9} \\
+\code{H08_C5_W0} & $n=5$，$w=1$，$H=8$ & $11{,}310$ & $39{,}993$ & \code{3cf031b00bc2} \\
+\code{H08_C5_W1} & $n=5$，$w=2$，$H=8$ & $152{,}298$ & $533{,}509$ & \code{b1f7ca31f504} \\
+\code{H08_C5_W2} & $n=5$，$w=3$，$H=8$ & $28{,}334$ & $100{,}135$ & \code{40332dfd8d52} \\
+\code{H08_C7_W0} & $n=7$，$w=1$，$H=8$ & $50{,}820$ & $183{,}801$ & \code{9bd627c4b898} \\
+\code{H08_C7_W1} & $n=7$，$w=2$，$H=8$ & $68{,}608$ & $245{,}931$ & \code{b76c4ee6842c} \\
+\code{H08_C7_W2} & $n=7$，$w=3$，$H=8$ & $39{,}261$ & $137{,}972$ & \code{27ebfc6a4d14} \\
+\code{H08_Full} & 中柱已满，$H=8$ & $7{,}879$ & $26{,}444$ & \code{010618761312} \\
+\code{H10_C7_W0} & $n=7$，$w=1$，$H=10$ & $342{,}673$ & $1{,}286{,}948$ & \code{89ec2bda9c9c} \\
+\code{H10_C7_W1} & $n=7$，$w=2$，$H=10$ & $1{,}523{,}565$ & $5{,}662{,}292$ & \code{67fd4bb3a00b} \\
+\code{H10_C7_W2} & $n=7$，$w=3$，$H=10$ & $371{,}244$ & $1{,}381{,}267$ & \code{5794c4d9b6ac} \\
+\code{H10_C9_W0} & $n=9$，$w=1$，$H=10$ & $252{,}186$ & $936{,}287$ & \code{e640eeb93c84} \\
+\code{H10_C9_W1} & $n=9$，$w=2$，$H=10$ & $766{,}481$ & $2{,}827{,}026$ & \code{f6e8a4e457c7} \\
+\code{H10_C9_W2} & $n=9$，$w=3$，$H=10$ & $161{,}368$ & $574{,}497$ & \code{18c88146397d} \\
+\code{H10_Full} & 中柱已满，$H=10$ & $14{,}804$ & $49{,}979$ & \code{5150457755d9} \\
+\code{H12_C11_W0} & $n=11$，$w=1$，$H=12$ & $359{,}136$ & $1{,}322{,}699$ & \code{b61e51b2e77c} \\
+\code{H12_C11_W1} & $n=11$，$w=2$，$H=12$ & $1{,}329{,}871$ & $5{,}022{,}470$ & \code{f115730a227c} \\
+\code{H12_C11_W2} & $n=11$，$w=3$，$H=12$ & $1{,}103{,}097$ & $3{,}798{,}160$ & \code{3c2ef5260570} \\
+\code{H12_Full} & 中柱已满，$H=12$ & $31{,}460$ & $106{,}545$ & \code{69dc31653d49} \\
+\code{Univ10_C5_W0} & $n=5$，$w=1$，偶数 $H\ge10$ & $572{,}531$ & $1{,}996{,}880$ & \code{5bc84a8412b1} \\
+\code{Univ10_C5_W1} & $n=5$，$w=2$，偶数 $H\ge10$ & $103{,}293$ & $376{,}124$ & \code{69d3af997d7b} \\
+\code{Univ10_C5_W2} & $n=5$，$w=3$，偶数 $H\ge10$ & $132{,}023$ & $465{,}500$ & \code{8b01962a0a66} \\
+\code{Univ12_C7_W0} & $n=7$，$w=1$，偶数 $H\ge12$ & $640{,}512$ & $2{,}361{,}631$ & \code{f98c4e104223} \\
+\code{Univ12_C7_W1} & $n=7$，$w=2$，偶数 $H\ge12$ & $1{,}827{,}602$ & $6{,}948{,}771$ & \code{f6ccbb207b38} \\
+\code{Univ12_C7_W2} & $n=7$，$w=3$，偶数 $H\ge12$ & $181{,}811$ & $679{,}552$ & \code{8fd795829c89} \\
+\code{Univ12_C9_W0} & $n=9$，$w=1$，偶数 $H\ge12$ & $1{,}324{,}618$ & $5{,}058{,}579$ & \code{1f8060b9ccf2} \\
+\code{Univ12_C9_W1} & $n=9$，$w=2$，偶数 $H\ge12$ & $935{,}157$ & $3{,}526{,}894$ & \code{62b1dd2e1972} \\
+\code{Univ12_C9_W2} & $n=9$，$w=3$，偶数 $H\ge12$ & $79{,}193$ & $297{,}864$ & \code{6990246e8de3} \\
+\midrule
+\code{Stage1_OneLeft_W0} & $n=H-1$，$w=1$，偶数 $H\ge14$ & $73{,}079$ & $284{,}200$ & \code{069eeb2a8081} \\
+\code{Stage1_OneLeft_W1} & $n=H-1$，$w=2$，偶数 $H\ge14$ & $78{,}964$ & $318{,}283$ & \code{2a2a8214d4cb} \\
+\code{Stage1_OneLeft_W2} & $n=H-1$，$w=3$，偶数 $H\ge14$ & $33{,}794$ & $125{,}423$ & \code{9b8ff812c62c} \\
+\code{Stage1_MidFull} & 中柱已满，偶数 $H\ge14$ & $24{,}854$ & $83{,}502$ & \code{7b554d373c2e} \\
+\code{Stage1_Aux11_W0} & 附表（只剩一格），供 $n=11$，$w=1$ & $175$ & $737$ & \code{3dadedf4ac22} \\
+\code{Stage1_Aux11_W1} & 附表（只剩一格），供 $n=11$，$w=2$ & $13{,}101$ & $55{,}187$ & \code{37bc31e61ae3} \\
+\code{Stage1_Aux13_W0} & 附表（只剩一格），供 $n\ge13$，$w=1$ & $20{,}676$ & $85{,}528$ & \code{f7be49c21372} \\
+\code{Stage1_Aux13_W1} & 附表（只剩一格），供 $n\ge13$，$w=2$ & $5{,}786$ & $23{,}982$ & \code{80326a3ede96} \\
+\code{Stage1_Aux13_W2} & 附表（只剩一格），供 $n\ge13$，$w=3$ & $20{,}424$ & $87{,}560$ & \code{7566a65d7c87} \\
+\midrule
+\code{Stage2_Mid13_W0} & $13\le n\le H-3$，$w=1$，偶数 $H\ge16$ & $55{,}292$ & $227{,}916$ & \code{3955d60022fe} \\
+\code{Stage2_Mid13_W1} & $13\le n\le H-3$，$w=2$，偶数 $H\ge16$ & $94{,}108$ & $392{,}802$ & \code{136673a6d5b5} \\
+\code{Stage2_Mid13_W2} & $13\le n\le H-3$，$w=3$，偶数 $H\ge16$ & $30{,}997$ & $121{,}611$ & \code{72e1e41b9404} \\
+\code{Stage2_Aux13_W0} & 附表（$n_4=13$），供 $n=11$，$w=1$ & $3{,}740$ & $15{,}896$ & \code{d0f61e5c1073} \\
+\code{Stage2_Aux13_W1} & 附表（$n_4=13$），供 $n=11$，$w=2$ & $17{,}561$ & $70{,}419$ & \code{aa5486bda265} \\
+\code{Stage2_Aux13_W2} & 附表（$n_4=13$），供 $n=11$，$w=3$ & $3{,}199$ & $14{,}233$ & \code{b569c2256d21} \\
+\midrule
+\code{Stage3_Mid11_W0} & $n=11$，$w=1$，偶数 $H\ge14$ & $53{,}734$ & $215{,}130$ & \code{3619493862fd} \\
+\code{Stage3_Mid11_W1} & $n=11$，$w=2$，偶数 $H\ge14$ & $91{,}933$ & $380{,}787$ & \code{e4c0ade28c54} \\
+\code{Stage3_Mid11_W2} & $n=11$，$w=3$，偶数 $H\ge14$ & $31{,}675$ & $124{,}361$ & \code{60497277d93a} \\
+\midrule
+合计 & & $13{,}328{,}084$ & $49{,}457{,}780$ & \\
+\end{longtable}
+\end{footnotesize}
+
+\section{Lean 声明索引}
+\label{app:index}
+
+\cref{tab:index} 对本文的主要结果列出它所在的 Lean 声明，省略前缀 \code{C4W7}；\cref{sec:above} 的结果见\cref{tab:lean4}。带 $\dagger$ 的是文件内部的引理。
+
+\begin{table}[!htbp]
+\centering
+\caption{主要结果与 Lean 声明。}
+\label{tab:index}
+\footnotesize
+\begin{tabularx}{\linewidth}{@{}L{5.2cm} Y@{}}
+\toprule
+\textbf{本文} & \textbf{Lean 声明} \\
+\midrule
+\cref{thm:main}（主定理） & \code{Main.connect4_seven_even_win}，\code{Main.even_ge10} \\
+\cref{cor:small} & \code{BaseHeights.connect4_7x6_black_win}，\code{BaseHeights.connect4_7x8_black_win} \\
+\cref{lem:bound} & \code{WinFor.mono}，\code{winFor_bound}，\code{won_empty_iff_winFor_full} \\
+镜像 & \code{won_mirrorBoard}，\code{won_towerPos_mirror} \\
+\cref{prop:tower}（归约到中柱） & \code{tower_full_even_induction}，\code{seven_even_win_of_all_odd_towers} \\
+\midrule
+\cref{prop:low} & \code{BaseHeights.open_univ08_tower1}，\code{BaseHeights.open_univ08_tower3}，\code{Main.univ10_c5}，\code{Main.univ12_c7}，\code{Main.univ12_c9} \\
+\cref{prop:fixed} & \code{Main.h10_c7}，\code{Main.h10_c9}，\code{Main.h12_c11}，\code{Main.h10_full}，\code{Main.h12_full}；$H=6,8$ 在 \code{BaseHeights} 中$^\dagger$ \\
+证书与中柱局面的衔接 & \code{Check5Bridge.won_oddTower_reply_univ_of_cert}，\code{Check5Bridge.won_oddTower_reply_of_cert}，\code{Check5Bridge.won_fullTower_of_cert} \\
+\midrule
+\cref{def:block,def:blockpattern}（块、符合） & \code{Block.Img}，\code{Block.ColM}，\code{Block.Matches} \\
+\cref{lem:pattern}（块里的花纹） & \code{Block.blkB}，\code{Block.Shape} \\
+\cref{lem:blockcov,lem:image} & \code{Block.cov_blk}，\code{Block.cov_lo}，\code{Block.cov_hi}，\code{Block.white_old} \\
+\cref{prop:fold}（块折叠） & \code{Block.flat_fold}；竖直线 \code{Block.vert_new} \\
+\cref{lem:blackline} & \code{Block.bw_real}，\code{Block.lw_real}，\code{Block.now_win} \\
+走出块、用尽 & \code{Block.ColM.leave}，\code{Block.ColM.close} \\
+\cref{def:entry,lem:mixed}（余手入块） & \code{Block.ColM.late}，\code{Block.ColM.freeB}，\code{Block.bl_real}，\code{Block.bu_real}，\code{Block.bx_real} \\
+\cref{prop:toprow}（补充的检查） & \code{Block.UpOK}，\code{Block.PlanD} \\
+\cref{thm:blocksound} & \code{Check78Sound.check78All_sound} \\
+\cref{thm:oneleft} & \code{Stage123Top.OneLeft.won}，\code{Stage123Top.full_ge14} \\
+\midrule
+\cref{prop:opentop} & \code{Block.cov_top} \\
+\cref{def:lower,lem:pair}（成对） & \code{Block.LowC}，\code{Block.LowS.matches}，\code{Block.openW_pair} \\
+\cref{thm:pairsound,thm:mid} & \code{Check1213Sound.check12All_sound}，\code{Stage123Top.Mid13.won} \\
+\cref{def:rewrite} & \code{Block.Low13}，\code{Block.openW_pair13} \\
+\cref{thm:elevensound,thm:eleven} & \code{Check1213Sound.check13All_sound}，\code{Stage123Top.Mid11.won} \\
+\cref{cor:ge14} & \code{Stage123Certs.won_side_ge11}，\code{Stage123Certs.won_full_ge14} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{独立复算}
+\label{app:recheck}
+
+本附录的结果不属于形式证明，它们为证书与规则的建模提供独立的交叉检验。
+
+\paragraph{证书检查器。}\cref{tab:checkers} 列出五个 C++ 检查器。它们从一张写明的四格线清单出发做全部判断，不用 Lean 部分的任何代码。全部 $61$ 份证书都通过，结点数与\cref{tab:certs} 一致，在四核机器上约用 $20$ 秒。合起来，内部结点有 $7{,}492{,}553$ 个，等待的叶子 $5{,}553{,}252$ 个，双威胁的叶子 $282{,}279$ 个。
+
+\begin{table}[!htbp]
+\centering
+\caption{独立的证书检查器。}
+\label{tab:checkers}
+\small
+\begin{tabular}{@{}l l r r r r@{}}
+\toprule
+\textbf{程序} & \textbf{用于} & \textbf{证书} & \textbf{内部结点} & \textbf{等待} & \textbf{双威胁} \\
+\midrule
+\code{check5.cpp} & 逐格记录的证书（\cref{sec:exact}） & $43$ & $7{,}133{,}449$ & $5{,}266{,}850$ & $274{,}693$ \\
+\code{check7.cpp} & 第一阶段 & $8$ & $107{,}176$ & $88{,}640$ & $1{,}958$ \\
+\code{check8.cpp} & 第一阶段，有块里的第二颗余手 & $1$ & $31{,}955$ & $40{,}753$ & $371$ \\
+\code{check12.cpp} & 第二阶段 & $6$ & $116{,}059$ & $86{,}520$ & $2{,}318$ \\
+\code{check13.cpp} & 第三阶段 & $3$ & $103{,}914$ & $70{,}489$ & $2{,}939$ \\
+\midrule
+合计 & & $61$ & $7{,}492{,}553$ & $5{,}553{,}252$ & $282{,}279$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{在真棋盘上下棋。}程序 \code{ref13_c4e7.cpp} 按 $n\ge11$ 与中柱已满的证书在真棋盘上替黑方走棋，包括阶段之间的换接。白方用几种不同的下法，高度取 $14$ 到 $30$ 的几个偶数，中柱从 $11$ 颗到 $H-1$ 颗以及下满，共 $240{,}000$ 局，全部是黑方胜。
+
+\paragraph{小棋盘的求解器。}一个从零编写的求解器用位棋盘表示、带 $\alpha$-$\beta$ 剪枝的负极大搜索与存上下界的置换表，算出了 $7\times1$ 至 $7\times6$ 的值（\cref{tab:solver}）。它只用到规则本身，结果与 Tromp 的表一致 \cite{tromp2026}，后者从高度 $4$ 开始。
+
+\begin{table}[!htbp]
+\centering
+\caption{独立求解器算出的空盘值。}
+\label{tab:solver}
+\small
+\begin{tabular}{@{}l r r r r r r@{}}
+\toprule
+棋盘 & $7\times1$ & $7\times2$ & $7\times3$ & $7\times4$ & $7\times5$ & $7\times6$ \\
+\midrule
+值 & 和 & 和 & 和 & 和 & 和 & 先手胜 \\
+搜索结点 & $159$ & $3{,}612$ & $86{,}232$ & $3{,}079{,}944$ & $20{,}087{,}192$ & $874{,}329{,}349$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+\end{document}

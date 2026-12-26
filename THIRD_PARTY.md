@@ -2,6 +2,8 @@
 
 The MIT license covers all original project code, including the Lean 4 proof sources (`lean/C4W7/`), independent C++20 verifiers (`checkers/`), certificate exporters and opening solver (`tools/`), and verification scripts (`scripts/`), authored by **GPT, Claude, and Gemini**. [MIT](LICENSE)
 
+The manuscripts, their LaTeX sources, and their original figures in `paper/` are licensed under the Creative Commons Attribution 4.0 International license (CC BY 4.0). [CC BY 4.0](paper/LICENSE.txt)
+
 Related narrower-board projects maintained in separate repositories:
 - [Narrow Connect Four (widths 1–4)](https://github.com/wugang6812/narrow-connect-four)
 - [Five-Column Connect Four (all finite heights draw)](https://github.com/wugang6812/five-column-connect-four)
